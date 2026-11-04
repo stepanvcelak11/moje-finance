@@ -621,6 +621,76 @@
     return pohyby;
   }
 
+
+  /* ---------- anonymní ukázka výpisu (pro úpravu čtečky) ---------- */
+
+  // Slova, která banky píšou do sloupců s typem platby – o nikom nic neprozradí.
+  var BEZPECNA = /^(platba|kartou|karta|kartu|platebni|transakce|odchozi|prichozi|uhrada|uhrady|inkaso|trvaly|trvale|prikaz|prevod|prevody|vlastni|ucty|ucet|uctu|vyber|vklad|bankomat|bankomatu|z|ze|na|do|v|a|nakup|nakupy|poplatek|poplatky|urok|uroky|uroku|dan|bezhotovostni|hotovost|hotovostni|czk|eur|usd|gbp|ok|ano|ne|debet|kredit|zauctovano|provedeno|dokonceno|completed|card|payment|transfer|topup|exchange|fee|atm|cashback|vratka|refund|domaci|zahranicni|sepa|okamzita|standardni|mobilni|aplikace|zpusob|jine|ostatni|bydleni|zabava|cestovani|jidlo|potraviny|doprava|zdravi|obleceni|sport|deti|vzdelani|sporeni|investice|prijem|vydaj|kategorie|nezarazeno|restaurace|kavarny|nakupovani|domacnost|auto|energie|telefon|internet|predplatne|dary|darky|pojisteni)$/;
+
+  function jeDatum(v) { return /^\s*\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}(\s+\d{1,2}:\d{2}(:\d{2})?)?\s*$/.test(v) || /^\s*\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?\s*$/.test(v); }
+  function jeCastka(v) {
+    var t = String(v).replace(/ /g, ' ').trim();
+    if (/^[-+−]?\d{6,}$/.test(t)) return false;           // dlouhé číslo bez desetin = spíš účet nebo symbol
+    return /^[-+−]?\d{1,3}([ .']?\d{3})*([,.]\d{1,2})?(\s?(czk|kč|eur|€|usd|\$))?$/i.test(t);
+  }
+
+  /** Přepíše jména, čísla účtů, symboly a poznámky; nechá data, částky, typy plateb a známé obchody. */
+  function anonymniBunka(v, karetni, bezCastek) {
+    var t = String(v == null ? '' : v);
+    if (!t.trim() || jeDatum(t)) return t;
+    if (jeCastka(t)) return bezCastek ? t.replace(/\d/g, '0') : t;
+    var slova = bezDiakritiky(t).split(/[^a-z]+/).filter(Boolean);
+    var cisla = /\d{4,}/.test(t);
+    if (!cisla && slova.length && slova.every(function (w) { return BEZPECNA.test(w); })) return t;
+    // známý obchod u platby kartou (Lidl, Albert…) ponechá, jen zamaže delší čísla;
+    // u převodů ne – tam bývají jména lidí, SVJ s adresou a podobně
+    if (karetni && podleSlovniku(t) && !/[@]/.test(t)) return t.replace(/\d{4,}/g, function (m) { return m.replace(/\d/g, '0'); });
+    return t.replace(/[0-9]/g, '0').replace(/[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/g, 'X').replace(/[a-záčďéěíňóřšťúůýž]/g, 'x')
+      .replace(/[^\sX0x.,;:\/\-+*()]/g, 'x');
+  }
+
+  /**
+   * Anonymní ukázka výpisu: úvod a hlavička souboru + pár řádků s pohyby,
+   * jména a čísla přepsaná na X a 0. Vše se děje jen v telefonu.
+   */
+  function anonymizuj(text, kolik) {
+    kolik = kolik || 8;
+    if (/^0(74|75)/m.test(text.slice(0, 400)) && /^075/m.test(text)) {
+      // GPC: pevné pozice – stačí zamazat písmena a čísla účtů (dlouhé řady číslic necháme jen u částek nejde poznat)
+      return text.split(/\r?\n/).slice(0, kolik + 1).map(function (r) {
+        return r.slice(0, 3) + r.slice(3).replace(/[A-Za-zÀ-ž]/g, 'x').replace(/\d/g, '0');
+      }).join('\n') + '\n(GPC: čísla zamazaná celá)';
+    }
+    var odd = najdiOddelovac(text);
+    var radky = rozdelCsv(text, odd);
+    var iHlavicky = -1;
+    for (var i = 0; i < Math.min(radky.length, 40); i++) {
+      var r = radky[i].map(bezDiakritiky).join('|');
+      if (/datum|date/.test(r) && /castka|objem|amount|suma|kredit|debet|credit|debit|money|prijem|vydaj/.test(r)) { iHlavicky = i; break; }
+    }
+    var konec = Math.min(radky.length, iHlavicky + 1 + kolik);
+    // zůstatek na účtu nikomu nepomůže – zamaže se i jako částka
+    var zustatek = {};
+    if (iHlavicky >= 0) radky[iHlavicky].forEach(function (h, k) {
+      if (/zustatek|balance|stav uctu/.test(bezDiakritiky(h))) zustatek[k] = true;
+    });
+    var ven = [];
+    for (var j = 0; j < konec; j++) {
+      var karetni = /kart|card/.test(bezDiakritiky(radky[j].join(' ')));
+      var bunky = j === iHlavicky
+        ? radky[j].map(function (h) { return /\d{5,}/.test(h) ? anonymniBunka(h) : h; })
+        : radky[j].map(function (b, k) {
+          // úvod nad hlavičkou (číslo účtu, jméno, zůstatek) se zamaže celý
+          return anonymniBunka(b, karetni && j > iHlavicky, j < iHlavicky || zustatek[k]);
+        });
+      ven.push(bunky.map(function (b) {
+        b = String(b);
+        return (b.indexOf(odd) >= 0 || b.indexOf('"') >= 0) ? '"' + b.replace(/"/g, '""') + '"' : b;
+      }).join(odd === '\t' ? '\t' : odd));
+    }
+    return ven.join('\n');
+  }
+
   global.FImport = {
     dekoduj: dekoduj,
     prectiSoubor: prectiSoubor,
@@ -631,7 +701,8 @@
     castka: castka,
     datum: datum,
     podleSlovniku: podleSlovniku,
-    bezDiakritiky: bezDiakritiky
+    bezDiakritiky: bezDiakritiky,
+    anonymizuj: anonymizuj
   };
 
 })(window);

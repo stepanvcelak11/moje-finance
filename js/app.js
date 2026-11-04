@@ -1666,6 +1666,33 @@
     return (format || 'CSV') + ':' + prvni.slice(0, 160);
   }
 
+  /** Anonymní kousek výpisu, který jde bez obav poslat k opravě čtečky. */
+  function ukazkaVypisu() {
+    if (!imp || !imp.text) return;
+    var text = global.FImport.anonymizuj(imp.text, 8);
+    dialog({
+      titulek: 'Anonymní ukázka výpisu',
+      telo: '<p>Jména, čísla účtů, symboly, poznámky i zůstatek jsou přepsané na <b>X</b> a <b>0</b>. ' +
+        'Zůstalo jen rozložení souboru, data, částky, typy plateb a známé obchody (Lidl, Albert…). ' +
+        'Než to pošlete, klidně si to projeďte.</p>' +
+        '<textarea class="pole ukazka-pole" id="d-ukazka" readonly></textarea>',
+      ano: 'Zkopírovat', ne: 'Zavřít',
+      potvrd: function () {
+        var pole = $('d-ukazka');
+        var hotovo = function () { hlaska('Zkopírováno – vložte to do zprávy.'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(pole.value).then(hotovo, function () {
+            pole.select(); try { document.execCommand('copy'); hotovo(); } catch (e) { hlaska('Označte text a zkopírujte ho ručně.'); }
+          });
+        } else {
+          pole.select(); try { document.execCommand('copy'); hotovo(); } catch (e) { hlaska('Označte text a zkopírujte ho ručně.'); }
+        }
+        return true;
+      }
+    });
+    $('d-ukazka').value = text;
+  }
+
   function zpracujImport() {
     var FI = global.FImport;
     var s = D.stav();
@@ -1802,7 +1829,9 @@
     if (!nove.length && pohyby.length) {
       html += '<p class="prazdno">Všechno z tohohle výpisu už v appce je.</p>';
     }
-    html += '<button class="tl tl-siroke" id="import-jiny">Vybrat jiný soubor</button>';
+    html += '<button class="tl tl-siroke" id="import-jiny">Vybrat jiný soubor</button>' +
+      '<button class="tl tl-siroke tl-radek imp-ukazka-tl" id="import-ukazka">' + ik('ui-zamek') +
+        ' Něco nesedí? Anonymní ukázka pro opravu</button>';
 
     $('import-telo').innerHTML = html;
     obnovPatuImportu();
@@ -1935,6 +1964,7 @@
         D.stav().nastaveni.banka = imp.banka; D.uloz();
         vykresliImportUvod(); return;
       }
+      if (e.target.closest('#import-ukazka')) { ukazkaVypisu(); return; }
       if (e.target.closest('#import-vybrat') || e.target.closest('#import-jiny')) {
         $('pole-vypis').click(); return;
       }
