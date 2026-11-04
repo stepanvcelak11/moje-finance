@@ -1640,6 +1640,14 @@
         imp.text = v.text;
         imp.format = v.format;
         imp.vynucene = null;
+        // stejný typ souboru jako minule = stejný účet (Raiffeisen vs. Creditas se nepomíchají)
+        imp.podpis = podpisVypisu(v.text, v.format);
+        var zname = D.stav().nastaveni.ucetPodleVypisu || {};
+        imp.ucetSam = false;
+        if (zname[imp.podpis] && D.najdi(D.stav().ucty, zname[imp.podpis])) {
+          imp.ucetSam = true;
+          imp.ucet = zname[imp.podpis];
+        }
         zpracujImport();
       }).catch(function (e) {
         if (!imp) return;
@@ -1648,6 +1656,14 @@
     };
     ctecka.onerror = function () { hlaska('Soubor se nepovedlo přečíst.'); };
     ctecka.readAsArrayBuffer(soubor);
+  }
+
+  /** Otisk hlavičky souboru – podle něj se pozná, ze kterého účtu výpis je. */
+  function podpisVypisu(text, format) {
+    var radky = String(text || '').split(/\r?\n/).filter(function (r) { return r.trim(); });
+    var prvni = (radky[0] || '').replace(/\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/g, '').replace(/\s+/g, ' ');
+    if (format === 'GPC') prvni = prvni.slice(0, 19);   // druh záznamu + číslo účtu
+    return (format || 'CSV') + ':' + prvni.slice(0, 160);
   }
 
   function zpracujImport() {
@@ -1731,7 +1747,13 @@
       var od = pohyby[pohyby.length - 1].datum, doKdy = pohyby[0].datum;
       html += '<div>' + pohyby.length + ' ' + tvarPohybu(pohyby.length) + ' · ' +
         esc(D.popisDne(od).split(' · ')[0]) + ' – ' + esc(D.popisDne(doKdy).split(' · ')[0]) +
-        ' · do účtu <b>' + esc(u.nazev) + '</b></div>';
+        '</div>';
+      var ucty = D.stav().ucty.filter(function (x) { return x.ikona !== 'hotovost'; });
+      html += '<div class="imp-ucet"><span>Do účtu' + (imp.ucetSam ? ' <i>(poznáno podle souboru)</i>' : '') +
+        '</span><div class="chipy chipy-obal">' + ucty.map(function (x) {
+          return '<button class="chip' + (x.id === imp.ucet ? ' chip-akt' : '') + '" data-impucetseznam="' +
+            esc(x.id) + '">' + ik(x.ikona) + esc(x.nazev) + '</button>';
+        }).join('') + '</div></div>';
       if (uzPocet) html += '<div class="imp-uz">' + uzPocet + ' ' + tvarPohybu(uzPocet) +
         ' už v appce je, ty se znovu nezapíšou.</div>';
     }
@@ -1857,6 +1879,10 @@
     Object.keys(imp.nauceno).forEach(function (k) { s.pravidla[k] = imp.nauceno[k]; });
     s.nastaveni.posledniImport = D.dnesISO();
     s.nastaveni.importUcet = imp.ucet;
+    if (imp.podpis) {
+      s.nastaveni.ucetPodleVypisu = s.nastaveni.ucetPodleVypisu || {};
+      s.nastaveni.ucetPodleVypisu[imp.podpis] = imp.ucet;
+    }
     D.ulozHned();
 
     var ucetId = imp.ucet;
@@ -1901,6 +1927,8 @@
       if (!imp) return;
       var u = e.target.closest('[data-impucet]');
       if (u) { imp.ucet = u.getAttribute('data-impucet'); vykresliImportUvod(); return; }
+      var us = e.target.closest('[data-impucetseznam]');
+      if (us) { imp.ucet = us.getAttribute('data-impucetseznam'); imp.ucetSam = false; zpracujImport(); return; }
       var bk = e.target.closest('[data-impbanka]');
       if (bk) {
         imp.banka = bk.getAttribute('data-impbanka');
