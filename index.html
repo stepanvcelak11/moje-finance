@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Moje finance</title>
 <meta name="description" content="Přehled o penězích – výdaje, příjmy, účty a rozpočty. Vše zůstává v telefonu.">
-<meta name="theme-color" content="#4b5ff0">
+<meta name="theme-color" content="#121735">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikony/ikona-192.png">
 <link rel="apple-touch-icon" href="ikony/ikona-192.png">
@@ -43,14 +43,14 @@
     </div>
 
     <div class="hero" id="karta-hero">
-      <div class="hero-hlavni">
-        <div class="hero-text">
-          <div class="hero-popis" id="hero-popis">Utraceno tento měsíc</div>
-          <div class="hero-cislo" id="hero-utraceno">0 Kč</div>
-          <div class="hero-srovnani" id="hero-srovnani" hidden></div>
-        </div>
-        <div class="prstenec" id="prstenec"></div>
+      <div class="hero-popis" id="hero-popis">Utraceno tento měsíc</div>
+      <div class="hero-cislo" id="hero-utraceno">0 Kč</div>
+      <div class="hero-pod" id="hero-pod"></div>
+      <div class="tempo" id="hero-tempo" hidden>
+        <div class="tempo-pruh"><div class="tempo-vypln" id="tempo-vypln"></div><div class="tempo-znacka" id="tempo-znacka"></div></div>
+        <div class="tempo-popisky"><span id="tempo-vlevo"></span><span id="tempo-vpravo"></span></div>
       </div>
+      <div class="hero-srovnani" id="hero-srovnani" hidden></div>
       <div class="hero-prijmy" id="hero-prijmy"></div>
       <div class="hero-zbyva" id="souhrn-rozdil-pod"></div>
       <div class="hero-dnes">
@@ -72,6 +72,20 @@
     <div class="rychle-pas" id="rychle-pas" hidden>
       <div class="rychle-nadpis">Rychle zapsat <span>jedním klepnutím</span></div>
       <div class="rychle-chipy" id="rychle-chipy"></div>
+    </div>
+
+    <div class="karta dnesek" id="karta-dnesek" hidden>
+      <div class="dnesek-serie" id="dnesek-serie"></div>
+      <div class="dnesek-text" id="dnesek-text"></div>
+      <button class="tl tl-male" id="tl-uzavrit-den"></button>
+    </div>
+
+    <div class="karta tyden" id="karta-tyden" hidden>
+      <div class="karta-hlava">
+        <h2>Minulý týden v kostce</h2>
+        <button class="smaz-x" id="tl-tyden-pryc" aria-label="Skrýt" data-ikona="ui-zavrit"></button>
+      </div>
+      <div id="tyden-obsah"></div>
     </div>
 
     <div class="karta pripominka" id="karta-import" hidden>
@@ -211,6 +225,27 @@
       <span data-ikona="ui-grafy"></span> Grafy a rozbory
     </button>
 
+    <div class="karta" id="karta-navyky">
+      <div class="karta-hlava"><h2>Aby se na to nezapomínalo</h2></div>
+      <div class="navyk-radek">
+        <span class="navyk-ikona" data-ikona="ui-cil"></span>
+        <span><b>Měsíční limit na útraty</b><i id="limit-popis">Z něj appka spočítá, kolik můžete utratit dnes.</i></span>
+        <button class="tl tl-male" id="tl-limit">Nastavit</button>
+      </div>
+      <div class="navyk-radek">
+        <span class="navyk-ikona" data-ikona="ui-zvonek"></span>
+        <span><b>Večerní připomínka</b><i>Přidá do kalendáře v telefonu opakovanou událost s odkazem rovnou na zápis.</i></span>
+        <input type="time" id="pole-pripominka" class="pole pole-cas" value="20:00">
+      </div>
+      <button class="tl tl-siroke tl-radek" id="tl-kalendar" style="margin-top:4px"><span data-ikona="kalendar"></span> Přidat připomínku do kalendáře</button>
+      <label class="navyk-radek navyk-prepinac">
+        <span class="navyk-ikona" data-ikona="ui-blesk"></span>
+        <span><b>Po otevření rovnou zapisovat</b><i>Appka naskočí přímo do zápisu s klávesnicí. Přehled je pod tlačítkem Zrušit.</i></span>
+        <input type="checkbox" id="pole-rovnou" class="prepinac-pole">
+      </label>
+      <p class="napoveda" style="margin-top:10px">Tip: podržte prst na ikoně appky na ploše – nabídne <b>Zapsat výdaj</b> a <b>Načíst výpis</b>. Výpis z banky můžete do appky i <b>Sdílet</b> rovnou ze Stažených souborů (Android).</p>
+    </div>
+
     <div class="karta">
       <div class="karta-hlava"><h2>Výpis z banky</h2></div>
       <p class="napoveda napoveda-nahore">Místo zapisování každé platby načtěte jednou za čas výpis z internetového bankovnictví (CSV nebo GPC). Kategorie se doplní samy a co opravíte, si appka pamatuje.</p>
@@ -293,7 +328,7 @@
 
 <!-- ============ FORMULÁŘ ZÁZNAMU ============ -->
 <div class="prekryv" id="prekryv-zaznam" hidden>
-  <div class="list" role="dialog" aria-modal="true" aria-label="Záznam">
+  <div class="list list-plny list-zapis" id="list-zapis" role="dialog" aria-modal="true" aria-label="Záznam">
     <div class="list-hlava">
       <button class="list-zavrit" id="zaznam-zrusit">Zrušit</button>
       <strong id="zaznam-titulek">Nový záznam</strong>
@@ -307,10 +342,11 @@
       </div>
 
       <div class="castka-blok">
-        <input type="text" inputmode="decimal" enterkeyhint="done" id="pole-castka" class="castka-pole" placeholder="0" autocomplete="off">
+        <input type="text" inputmode="none" enterkeyhint="done" id="pole-castka" class="castka-pole" placeholder="0" autocomplete="off">
         <span class="castka-mena" id="castka-mena">Kč</span>
       </div>
-      <p class="zapis-napoveda" id="zapis-napoveda">Napište částku a klepněte na kategorii – tím je zapsáno.</p>
+      <p class="zapis-napoveda" id="zapis-napoveda">Naťukejte částku a klepněte na kategorii – tím je zapsáno.</p>
+      <div class="zapis-kontext" id="zapis-kontext"></div>
 
       <div class="skupina" id="polozky-blok" hidden>
         <div class="skupina-nadpis">
@@ -329,7 +365,7 @@
       </div>
 
       <details class="podrobnosti" id="zapis-podrobnosti">
-        <summary><span>Účet, datum, poznámka</span><span class="podrobnosti-souhrn" id="podrobnosti-souhrn"></span></summary>
+        <summary><span>Poznámka, účtenka, víc</span><span class="podrobnosti-souhrn" id="podrobnosti-souhrn"></span></summary>
 
         <div class="skupina">
           <div class="skupina-nadpis" id="popis-ucet">Účet</div>
@@ -363,6 +399,17 @@
       </details>
 
       <button class="tl tl-nebezpeci tl-siroke" id="zaznam-smazat" hidden>Smazat záznam</button>
+    </div>
+    <div class="kalk" id="kalk">
+      <button data-kalk="1">1</button><button data-kalk="2">2</button><button data-kalk="3">3</button>
+      <button data-kalk="zpet" class="kalk-vedlejsi" aria-label="Smazat číslici" data-ikona="ui-backspace"></button>
+      <button data-kalk="4">4</button><button data-kalk="5">5</button><button data-kalk="6">6</button>
+      <button data-kalk="+" class="kalk-vedlejsi" aria-label="Přičíst">+</button>
+      <button data-kalk="7">7</button><button data-kalk="8">8</button><button data-kalk="9">9</button>
+      <button data-kalk="," class="kalk-vedlejsi" aria-label="Desetinná čárka">,</button>
+      <button data-kalk="C" class="kalk-vedlejsi" aria-label="Vymazat částku">C</button>
+      <button data-kalk="0">0</button><button data-kalk="00">00</button>
+      <button data-kalk="ok" class="kalk-ok" id="kalk-ok" aria-label="Uložit" data-ikona="ui-ok"></button>
     </div>
   </div>
 </div>

@@ -9,6 +9,21 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 3.0 – aby se appka opravdu používala**
+- hlavní číslo je **kolik můžete dnes utratit** (z měsíčního limitu, nebo z příjmů): co neutratíte,
+  přelije se do dalších dnů, co přetáhnete, zítřejší příděl sám zmenší. Pod tím ukazatel měsíce
+  s ryskou „kde byste podle kalendáře měli být“
+- **zápis s vlastní klávesnicí** – systémová klávesnice už nezakrývá kategorie; naťukáte částku
+  a klepnete na kategorii (nebo fajfku). Řádek **Dnes / Včera / Jindy** a přepínač účtu jedním klepnutím,
+  sčítání `120+35` ukáže výsledek hned
+- **karta Dnešek a série dní** – každý den s ručním zápisem nebo uzavřený tlačítkem *Hotovo / Nic dalšího* prodlouží sérii
+- **Minulý týden v kostce** (pondělí–středa): kolik odešlo, proti obvyklému týdnu, kam nejvíc
+- **Víc → Aby se na to nezapomínalo**: měsíční limit, **večerní připomínka do kalendáře** (soubor .ics
+  s denním opakováním a odkazem rovnou do zápisu), volba **po otevření rovnou zapisovat**
+- **zkratky na ikoně** (podržet prst na ploše): Zapsat výdaj, Zapsat příjem, Načíst výpis
+- **Sdílet → Moje finance**: výpis z banky jde do appky poslat rovnou ze Stažených souborů (Android, nainstalovaná appka)
+- nový vzhled: noční modř, klidnější karty, čísla, která jsou dobrá, svítí zeleně
+
 **Výpis z banky (verze 2.0) – aby se nemuselo zapisovat všechno ručně**
 - v internetovém bankovnictví stáhnete pohyby jako **CSV** (nebo GPC/ABO) a appka je načte
 - bere **CSV, Excel (.xlsx) a GPC**; sloupce pozná sama podle hlavičky. Vyzkoušeno na napodobeninách
@@ -189,7 +204,7 @@ K tomu vektorové ikony (včetně změření, že sedí ve středu svého pole),
 nákup rozepsaný na dvě položky s různými kategoriemi a fotka účtenky – ta se ukládá,
 je v úložišti zašifrovaná (v datech není holý JPEG) a po znovuotevření se načte zpátky.
 
-**81 kontrol, bez chyby v konzoli.**
+**109 kontrol, bez chyby v konzoli** (od verze 3.0 navíc klávesnice, Včera, uzavření dne, limit, připomínka a zkratky).
 
 Po vlastních úpravách si totéž pustíte znovu:
 

@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '2.1';
+  var VERZE = '3.0';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -185,14 +185,53 @@
     $('karta-kategorie').hidden = prazdno;
     $('karta-pohyby').hidden = prazdno;
 
-    // hlavní číslo: kolik odešlo tento měsíc
     var dnes = new Date();
     var jeAktualni = dnes.getFullYear() === rok && dnes.getMonth() === mesic;
-    $('hero-popis').textContent = 'Utraceno ' + (jeAktualni ? 'tento měsíc' : 'v ' + D.MESICE_V[mesic].toLowerCase());
-    $('hero-utraceno').textContent = kc(Math.round(souhrn.vydaje));
+    var limit = D.limitMesice(rok, mesic);
+    var nd = jeAktualni ? D.naDnes() : null;
+
+    // hlavní číslo: v běžícím měsíci s limitem „kolik můžu dnes“, jinak kolik odešlo
+    var hero = $('karta-hero');
+    hero.classList.remove('hero-pres');
+    hero.classList.toggle('hero-dnes-mod', !!nd);
+    if (nd) {
+      var pres = nd.zbyvaDnes < 0;
+      hero.classList.toggle('hero-pres', pres);
+      $('hero-popis').textContent = pres ? 'Dnes jste nad plánem o' : 'Dnes můžete utratit ještě';
+      $('hero-utraceno').textContent = kc(Math.round(Math.abs(nd.zbyvaDnes)));
+      $('hero-pod').innerHTML = pres
+        ? 'Nevadí – zítřejší příděl se o to sám zmenší.'
+        : 'dnešní příděl ' + esc(kc(Math.round(Math.max(0, nd.denni)))) +
+          (nd.dnesUtraceno ? ', utraceno ' + esc(kc(Math.round(nd.dnesUtraceno))) : '');
+    } else {
+      $('hero-popis').textContent = 'Utraceno ' + (jeAktualni ? 'tento měsíc' : 'v ' + D.MESICE_V[mesic].toLowerCase());
+      $('hero-utraceno').textContent = kc(Math.round(souhrn.vydaje));
+      $('hero-pod').innerHTML = '';
+    }
+    $('hero-pod').hidden = !$('hero-pod').innerHTML;
+
+    // ukazatel měsíce: kolik z limitu je pryč a kde by to „mělo“ být podle kalendáře
+    var elTempo = $('hero-tempo');
+    if (limit) {
+      var podil = limit.castka > 0 ? souhrn.vydaje / limit.castka : 1;
+      var tempo = jeAktualni ? dnes.getDate() / new Date(rok, mesic + 1, 0).getDate() : 1;
+      $('tempo-vypln').style.width = (Math.min(1, podil) * 100).toFixed(1) + '%';
+      $('tempo-vypln').className = 'tempo-vypln' + (podil >= 1 ? ' pres' : (podil > tempo + 0.05 ? ' rychle' : ''));
+      $('tempo-znacka').style.left = (tempo * 100).toFixed(1) + '%';
+      $('tempo-znacka').hidden = !jeAktualni;
+      $('tempo-vlevo').innerHTML = 'utraceno <b>' + esc(kc(Math.round(souhrn.vydaje))) + '</b> z ' +
+        esc(kc(Math.round(limit.castka))) + (limit.zdroj === 'prijmy' ? ' příjmů' : '');
+      var zb = limit.castka - souhrn.vydaje;
+      $('tempo-vpravo').innerHTML = zb >= 0 ? 'zbývá <b>' + esc(kc(Math.round(zb))) + '</b>'
+        : '<b>přes o ' + esc(kc(Math.round(-zb))) + '</b>';
+      elTempo.hidden = false;
+    } else elTempo.hidden = true;
+
     $('hero-prijmy').innerHTML = souhrn.prijmy
-      ? 'z příjmů <b>' + esc(kc(Math.round(souhrn.prijmy))) + '</b>'
-      : 'příjem tento měsíc zatím nezapsaný';
+      ? 'příjmy <b>' + esc(kc(Math.round(souhrn.prijmy))) + '</b>'
+      : (jeAktualni ? 'příjem tento měsíc zatím nezapsaný' : 'bez zapsaného příjmu');
+    // s limitem je příjem jen doplněk – ukáže se, jen když nějaký je
+    $('hero-prijmy').hidden = !!(limit && (limit.zdroj === 'prijmy' || !souhrn.prijmy));
 
     // srovnání s minulým měsícem (do stejného dne)
     var sr = D.srovnaniSMinulym(rok, mesic);
@@ -212,33 +251,27 @@
     $('hero-dnes').lastElementChild.textContent = kc(dnesS.vydaje);
     $('hero-tyden').lastElementChild.textContent = kc(tydenS.vydaje);
 
-    // prstenec: kolik procent příjmů je pryč
-    var podilUtraty = souhrn.prijmy > 0 ? souhrn.vydaje / souhrn.prijmy : (souhrn.vydaje > 0 ? 1 : 0);
-    var procenta = Math.round(podilUtraty * 100);
-    var barvaPrstence, stred, podStredem;
-    if (!souhrn.prijmy && !souhrn.vydaje) {
-      barvaPrstence = 'rgba(255,255,255,.5)'; stred = '—'; podStredem = 'zatím nic';
-    } else if (!souhrn.prijmy) {
-      barvaPrstence = '#ffb3b3'; stred = '—'; podStredem = 'bez příjmu';
-    } else {
-      barvaPrstence = podilUtraty >= 1 ? '#ffb3b3'
-        : (podilUtraty >= 0.8 ? '#ffd27a' : '#ffffff');
-      stred = procenta + ' %'; podStredem = 'z příjmů';
-    }
-    $('prstenec').innerHTML = G.prstenec(podilUtraty, barvaPrstence, stred, podStredem);
-
     var pod = '';
-    if (souhrn.prijmy > 0 && souhrn.rozdil >= 0) {
-      pod = 'Zbývá <b>' + esc(kc(Math.round(souhrn.rozdil))) + '</b>';
+    var zbyva = limit ? limit.castka - souhrn.vydaje : 0;
+    if (limit && zbyva >= 0) {
+      pod = 'Zbývá <b>' + esc(kc(Math.round(zbyva))) + '</b>';
       var dni = pocetDniZbyva();
       if (dni > 0) pod += ' · ' + dni + ' ' + tvarDni(dni) + ' do konce měsíce, to je <b>' +
-        esc(kc(Math.floor(souhrn.rozdil / dni))) + '</b> na den';
-    } else if (souhrn.prijmy > 0) {
-      pod = 'Výdaje jsou o <b>' + esc(kc(Math.round(-souhrn.rozdil))) + '</b> vyšší než příjmy.';
+        esc(kc(Math.floor(zbyva / dni))) + '</b> na den';
+    } else if (limit) {
+      pod = 'Výdaje jsou o <b>' + esc(kc(Math.round(-zbyva))) + '</b> vyšší než ' +
+        (limit.zdroj === 'prijmy' ? 'příjmy.' : 'limit.');
+    } else if (jeAktualni) {
+      pod = '<button class="hero-tl" data-akce="limit">' + ik('ui-cil') +
+        '<span>Nastavte si měsíční limit a appka vám řekne, kolik můžete utratit dnes</span></button>';
     }
+    if (nd) pod = '';   // „kolik dnes“ a ukazatel už říkají totéž
     $('souhrn-rozdil-pod').innerHTML = pod;
     $('souhrn-rozdil-pod').hidden = !pod;
+    $('souhrn-rozdil-pod').classList.toggle('hero-zbyva-tl', !limit);
 
+    vykresliDnesek(jeAktualni && !prazdno);
+    vykresliTyden(jeAktualni && !prazdno);
     vykresliRychle();
     vykresliPripominkuImportu();
     vykresliObchody(vMesici);
@@ -263,6 +296,112 @@
     $('posledni-pohyby').innerHTML = posledni.length
       ? '<div class="skupina-karta">' + posledni.map(polozkaHtml).join('') + '</div>'
       : '<p class="prazdno">Zatím nic. Přidejte první záznam tlačítkem +.</p>';
+  }
+
+  /** Karta „Dnešek“ – série zapsaných dní a uzavření dne. */
+  function vykresliDnesek(ukaz) {
+    var karta = $('karta-dnesek');
+    karta.hidden = !ukaz;
+    if (!ukaz) return;
+    var se = D.serie();
+    var dnesPocet = D.stav().transakce.filter(function (t) { return t.datum === D.dnesISO() && !t.zdroj; }).length;
+    var hodina = new Date().getHours();
+    karta.classList.toggle('hotovo', se.dnesHotovo);
+    $('dnesek-serie').innerHTML = ik('ui-plamen') + '<b>' + se.dni + '</b><span>' +
+      (se.dni === 1 ? 'den' : (se.dni >= 2 && se.dni <= 4 ? 'dny' : 'dní')) + '<br>v řadě</span>';
+    var text, tl;
+    if (se.dnesUzavreno) {
+      text = '<b>Dnešek je uzavřený.</b> Zítra večer zase minutka a série poroste.';
+      tl = 'Ještě něco';
+    } else if (se.dnesRucne) {
+      text = '<b>Dnes ' + dnesPocet + ' ' + tvarZaznamu(dnesPocet) + '.</b> ' +
+        (hodina >= 17 ? 'Je to všechno? Uzavřete den.' : 'Večer den uzavřete jedním klepnutím.');
+      tl = 'Hotovo';
+    } else {
+      text = hodina >= 17
+        ? '<b>Máte dnešek zapsaný?</b> Když jste nic neutratili, prostě den uzavřete.'
+        : '<b>Dnes zatím nic.</b> Útratu zapíšete na pár klepnutí přes <b>+</b>.';
+      tl = hodina >= 17 ? 'Nic dalšího' : 'Zapsat';
+    }
+    if (se.dni === 0 && !se.dnesHotovo) text += ' <span class="dnesek-tip">Každý zapsaný nebo uzavřený den prodlouží sérii.</span>';
+    $('dnesek-text').innerHTML = text;
+    var b = $('tl-uzavrit-den');
+    b.textContent = tl;
+    b.className = 'tl tl-male' + (se.dnesHotovo ? '' : ' tl-hlavni');
+    b.setAttribute('data-co', se.dnesUzavreno ? 'pridat' : (se.dnesRucne || hodina >= 17 ? 'uzavrit' : 'pridat'));
+  }
+
+  /** Minulý týden v kostce – v pondělí až ve středu. */
+  function vykresliTyden(ukaz) {
+    var karta = $('karta-tyden');
+    var den = new Date().getDay();
+    var t = ukaz && den >= 1 && den <= 3 ? D.minulyTyden() : null;
+    if (!t || !t.vydaje || D.stav().nastaveni.tydenSkryt === t.od) { karta.hidden = true; return; }
+    karta.hidden = false;
+    var sr = '';
+    if (t.podil !== null && Math.abs(t.podil) >= 0.03) {
+      var mene = t.podil < 0;
+      sr = '<span class="tyden-znacka ' + (mene ? 'lepsi' : 'horsi') + '">' + (mene ? '↓ ' : '↑ ') +
+        Math.round(Math.abs(t.podil) * 100) + ' % ' + (mene ? 'méně' : 'víc') + ' než obvykle</span>';
+    }
+    var nej = t.nejKat ? '<div class="tyden-nej">Nejvíc šlo na <b>' + esc(t.nejKat.nazev) + '</b> – ' +
+      esc(kc(Math.round(t.nejKat.castka))) + ' (' + Math.round(t.nejKat.castka / t.vydaje * 100) + ' %)</div>' : '';
+    $('tyden-obsah').innerHTML = '<div class="tyden-cislo">' + esc(kc(Math.round(t.vydaje))) + sr + '</div>' +
+      '<div class="tyden-pod">' + esc(D.popisDne(t.od).split(' · ')[0]) + ' – ' + esc(D.popisDne(t.do).split(' · ')[0]) +
+      ' · ' + t.pocet + ' ' + tvarZaznamu(t.pocet) + (t.prumer ? ' · obvykle ' + esc(kc(Math.round(t.prumer))) : '') + '</div>' + nej;
+  }
+
+  function dialogLimitu() {
+    var n = D.stav().nastaveni;
+    var prijmy = D.souhrn(D.vMesici(new Date().getFullYear(), new Date().getMonth())).prijmy;
+    dialog({
+      titulek: 'Měsíční limit na útraty',
+      telo: '<p>Kolik chcete za měsíc nejvýš utratit? Appka z toho každý den spočítá, kolik můžete utratit dnes, ' +
+        'a co neutratíte, přelije do dalších dnů.</p>' +
+        '<input type="text" inputmode="decimal" class="pole" id="d-limit" placeholder="např. 25 000" value="' +
+        (n.mesicniLimit ? esc(String(n.mesicniLimit)) : '') + '">' +
+        '<p class="napoveda">Prázdné pole = počítá se z příjmů zapsaných v daném měsíci' +
+        (prijmy ? ' (teď ' + esc(kc(Math.round(prijmy))) + ')' : '') + '.</p>',
+      ano: 'Uložit', zamer: true,
+      potvrd: function () {
+        var v = parsujCastku($('d-limit').value);
+        if (v > 0) n.mesicniLimit = Math.round(v);
+        else delete n.mesicniLimit;
+        D.ulozHned();
+        hlaska(v > 0 ? 'Limit uložen.' : 'Limit zrušen.');
+        if (pohled === 'nastaveni') vykresliNastaveni();
+        return true;
+      }
+    });
+  }
+
+  /** Opakovaná událost do kalendáře – telefon pak sám připomene zápis. */
+  function stahniPripominku() {
+    var cas = ($('pole-pripominka').value || '20:00').split(':');
+    var hh = parseInt(cas[0], 10), mm = parseInt(cas[1], 10);
+    var h = D.dvojcisli(isNaN(hh) ? 20 : hh), m = D.dvojcisli(isNaN(mm) ? 0 : mm);
+    D.stav().nastaveni.pripominka = h + ':' + m;
+    D.ulozHned();
+    var dnes = D.dnesISO().replace(/-/g, '');
+    var adresa = location.origin + location.pathname + '?akce=vydaj';
+    var ted = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    var ics = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Moje finance//CS', 'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:moje-finance-pripominka-' + ted + '@moje-finance',
+      'DTSTAMP:' + ted,
+      'DTSTART:' + dnes + 'T' + h + m + '00',
+      'DURATION:PT5M',
+      'RRULE:FREQ=DAILY',
+      'SUMMARY:Zapsat dnešní útraty',
+      'DESCRIPTION:Minutka v Moje finance – zapište\\, co jste dnes utratili\\, nebo den uzavřete. ' + adresa,
+      'URL:' + adresa,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Zapsat dnešní útraty', 'TRIGGER:PT0M', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR', ''
+    ].join('\r\n');
+    if (stahni('pripominka-moje-finance.ics', ics, 'text/calendar;charset=utf-8')) {
+      hlaska('Otevřete stažený soubor – kalendář nabídne přidání.');
+    }
   }
 
   /** Kde nejvíc utrácíte – obchody za vybraný měsíc. */
@@ -587,6 +726,13 @@
      ================================================================= */
 
   function vykresliNastaveni() {
+    var nn = D.stav().nastaveni;
+    $('limit-popis').innerHTML = nn.mesicniLimit
+      ? 'Teď <b>' + esc(kc(nn.mesicniLimit)) + '</b> měsíčně. Z něj appka počítá, kolik můžete utratit dnes.'
+      : 'Z něj appka spočítá, kolik můžete utratit dnes. Bez něj se počítá z příjmů.';
+    $('tl-limit').textContent = nn.mesicniLimit ? 'Změnit' : 'Nastavit';
+    $('pole-pripominka').value = nn.pripominka || '20:00';
+    $('pole-rovnou').checked = !!nn.rovnouZapis;
     var s = D.stav();
 
     // rozpočty
@@ -826,6 +972,7 @@
     // u opravy nebo převodu jsou podrobnosti potřeba hned, u nového zápisu jen zdržují
     $('zapis-podrobnosti').open = !!zaznam.id || zaznam.typ === 'prevod';
     obnovTypZaznamu();
+    obnovCastku();
     vykresliUctenku();
     $('prekryv-zaznam').hidden = false;
     // iPhone ukáže klávesnici jen při zaměření přímo v obsluze klepnutí, ne se zpožděním
@@ -888,7 +1035,6 @@
           '<span>Další (' + (seznam.length - videt.length) + ')</span></button>'
         : '');
     }
-    $('zapis-napoveda').hidden = !rychlyZapis();
     vykresliSouhrnPodrobnosti();
     vykresliPolozky();
     var ucty = D.stav().ucty;
@@ -900,6 +1046,80 @@
       return '<button class="chip' + (u.id === zaznam.ucetDo ? ' chip-akt' : '') +
         '" data-vyberucetdo="' + esc(u.id) + '">' + ik(u.ikona) + esc(u.nazev) + '</button>';
     }).join('');
+    vykresliKontext();
+    obnovCastku();
+    $('list-zapis').classList.toggle('bez-kalk', !!(zaznam.rezimPolozek && typ !== 'prevod'));
+    $('list-zapis').classList.toggle('typ-prijem', typ === 'prijem');
+  }
+
+  /** Den o `o` dní zpátky jako ISO. */
+  function denZpet(o) {
+    var d = new Date(); d.setDate(d.getDate() - o);
+    return D.naISO(d);
+  }
+
+  /** Řádek pod částkou: kdy (dnes / včera / …) a z jakého účtu – na jedno klepnutí. */
+  function vykresliKontext() {
+    var datum = $('pole-datum').value || zaznam.datum;
+    var dny = [['Dnes', denZpet(0)], ['Včera', denZpet(1)]];
+    var jinyDen = !dny.some(function (d) { return d[1] === datum; });
+    var html = dny.map(function (d) {
+      return '<button class="chip' + (d[1] === datum ? ' chip-akt' : '') + '" data-zapisden="' + d[1] + '">' +
+        d[0] + '</button>';
+    }).join('') +
+      '<button class="chip' + (jinyDen ? ' chip-akt' : '') + '" data-zapisden="jiny">' + ik('kalendar') +
+        (jinyDen ? esc(D.popisDne(datum).split(' · ')[0]) : 'Jindy') + '</button>';
+    if (zaznam.typ !== 'prevod' && D.stav().ucty.length > 1) {
+      var u = D.ucet(zaznam.ucet);
+      html += '<button class="chip chip-ucet" data-zapisucet="dalsi" title="Klepnutím přepnete účet">' +
+        ik(u.ikona) + esc(u.nazev) + ik('ui-prevod') + '</button>';
+    }
+    $('zapis-kontext').innerHTML = html;
+  }
+
+  /* ---------- vlastní klávesnice na částku ---------- */
+
+  function klavesa(k) {
+    var pole = $('pole-castka');
+    var v = pole.value;
+    if (k === 'ok') { ulozZaznam(); return; }
+    if (k === 'zpet') v = v.slice(0, -1);
+    else if (k === 'C') v = '';
+    else if (k === ',') {
+      var posledni = v.split('+').pop();
+      if (posledni.indexOf(',') >= 0) return;
+      v += (posledni === '' ? '0,' : ',');
+    } else if (k === '+') {
+      if (!v || /[+,]$/.test(v)) return;
+      v += '+';
+    } else {
+      var cast = v.split('+').pop();
+      if (cast.length >= 9) return;
+      var desetin = cast.split(',')[1];
+      if (desetin !== undefined && desetin.length + k.length > 2) return;
+      if (cast === '0' && k !== ',') v = v.slice(0, -1);
+      if ((cast === '' || cast === '0') && k === '00') return;
+      v += k;
+    }
+    pole.value = v;
+    obnovCastku();
+    if (navigator.vibrate) { try { navigator.vibrate(6); } catch (e) { /* nevadí */ } }
+  }
+
+  /** Pod částkou ukáže výsledek, když je v ní sčítání („120+35 = 155“). */
+  function obnovCastku() {
+    var v = $('pole-castka').value;
+    var el = $('zapis-napoveda');
+    if (v.indexOf('+') >= 0) {
+      var c = parsujCastku(v);
+      el.textContent = c > 0 ? '= ' + kc(c) : '';
+      el.hidden = false;
+      el.classList.add('soucet');
+    } else {
+      el.classList.remove('soucet');
+      el.textContent = 'Naťukejte částku a klepněte na kategorii – tím je zapsáno.';
+      el.hidden = !rychlyZapis();
+    }
   }
 
   var NA_OCI = 7;   // kolik kategorií je vidět bez rozbalení (+ tlačítko Další = 2 řady)
@@ -1907,7 +2127,11 @@
       if (e.key === 'Enter') { e.preventDefault(); ulozZaznam(); }
     });
     naSlys($('pole-pozn'), 'input', function () { if (zaznam) vykresliSouhrnPodrobnosti(); });
-    naSlys($('pole-datum'), 'change', function () { if (zaznam) vykresliSouhrnPodrobnosti(); });
+    naSlys($('pole-datum'), 'change', function () {
+      if (!zaznam) return;
+      if (this.value) zaznam.datum = this.value;
+      vykresliSouhrnPodrobnosti(); vykresliKontext();
+    });
 
     // start, připomínka a tlačítka „Načíst výpis“
     document.addEventListener('click', function (e) {
@@ -1916,10 +2140,33 @@
       var co = a.getAttribute('data-akce');
       if (co === 'import') otevriImport();
       else if (co === 'pridat') { zaloz('vydaj'); otevriZaznam(); }
+      else if (co === 'limit') dialogLimitu();
     });
     naSlys($('rychle-chipy'), 'click', function (e) {
       var b = e.target.closest('[data-rychly]');
       if (b) zapisZeSablony(Number(b.getAttribute('data-rychly')));
+    });
+    naSlys($('tl-uzavrit-den'), 'click', function () {
+      if (this.getAttribute('data-co') === 'pridat') { zaloz('vydaj'); otevriZaznam(); return; }
+      var den = D.dnesISO();
+      D.uzavriDen(den);
+      var se = D.serie();
+      vykresli();
+      hlaska('Den uzavřen · série ' + se.dni + ' ' + (se.dni === 1 ? 'den' : (se.dni <= 4 ? 'dny' : 'dní')), {
+        popis: 'Zpět', fn: function () { D.zrusUzavreni(den); vykresli(); }
+      });
+    });
+    naSlys($('tl-tyden-pryc'), 'click', function () {
+      D.stav().nastaveni.tydenSkryt = D.minulyTyden().od;
+      D.ulozHned();
+      vykresli();
+    });
+    naSlys($('tl-limit'), 'click', dialogLimitu);
+    naSlys($('tl-kalendar'), 'click', stahniPripominku);
+    naSlys($('pole-rovnou'), 'change', function () {
+      D.stav().nastaveni.rovnouZapis = this.checked;
+      D.ulozHned();
+      hlaska(this.checked ? 'Příště appka naskočí rovnou do zápisu.' : 'Appka zase začne přehledem.');
     });
 
     naSlys($('prepinac-typ'), 'click', function (e) {
@@ -1967,6 +2214,48 @@
       if (!b || !zaznam) return;
       zaznam.ucetDo = b.getAttribute('data-vyberucetdo');
       obnovTypZaznamu();
+    });
+
+    // kalkulačka a řádek s datem a účtem
+    naSlys($('kalk'), 'click', function (e) {
+      var b = e.target.closest('[data-kalk]');
+      if (b && zaznam) klavesa(b.getAttribute('data-kalk'));
+    });
+    naSlys($('pole-castka'), 'input', function () { if (zaznam) obnovCastku(); });
+    naSlys($('zapis-kontext'), 'click', function (e) {
+      if (!zaznam) return;
+      var d = e.target.closest('[data-zapisden]');
+      if (d) {
+        var kdy = d.getAttribute('data-zapisden');
+        if (kdy === 'jiny') {
+          $('zapis-podrobnosti').open = true;
+          var pd = $('pole-datum');
+          try { if (pd.showPicker) { pd.showPicker(); } else pd.focus(); } catch (er) { pd.focus(); }
+          return;
+        }
+        $('pole-datum').value = kdy;
+        zaznam.datum = kdy;
+        vykresliKontext(); vykresliSouhrnPodrobnosti();
+        return;
+      }
+      if (e.target.closest('[data-zapisucet]')) {
+        var ucty = D.stav().ucty;
+        var i = ucty.map(function (u) { return u.id; }).indexOf(zaznam.ucet);
+        zaznam.ucet = ucty[(i + 1) % ucty.length].id;
+        obnovTypZaznamu();
+      }
+    });
+    // při psaní poznámky (systémová klávesnice) se kalkulačka schová
+    naSlys($('list-zapis'), 'focusin', function (e) {
+      if (e.target.matches('input:not(#pole-castka), textarea, select')) $('list-zapis').classList.add('pise');
+    });
+    naSlys($('list-zapis'), 'focusout', function () {
+      setTimeout(function () {
+        var a = document.activeElement;
+        if (!a || !a.matches || !a.matches('#list-zapis input:not(#pole-castka), #list-zapis textarea, #list-zapis select')) {
+          $('list-zapis').classList.remove('pise');
+        }
+      }, 50);
     });
 
     // dialog
@@ -2388,6 +2677,42 @@
     jdi('prehled');
 
     if (pridano) hlaska('Zapsáno ' + pridano + ' pravidelných plateb.');
+    provedAkciZAdresy();
+  }
+
+  /**
+   * Zkratky z ikony na ploše (?akce=vydaj / prijem / import), sdílený výpis
+   * (?akce=sdileni) a volba „po otevření rovnou zapisovat“.
+   */
+  function provedAkciZAdresy() {
+    var akce = null;
+    try { akce = new URLSearchParams(location.search).get('akce'); } catch (e) { /* starý prohlížeč */ }
+    if (akce) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* nevadí */ }
+    }
+    if (akce === 'vydaj' || akce === 'prijem') { zaloz(akce); otevriZaznam(); return; }
+    if (akce === 'import') { otevriImport(); return; }
+    if (akce === 'sdileni') { nactiSdilenyVypis(); return; }
+    if (D.stav().nastaveni.rovnouZapis && D.stav().transakce.length) { zaloz('vydaj'); otevriZaznam(); }
+  }
+
+  /** Výpis poslaný přes „Sdílet“ – servisní vrstva ho odložila do mezipaměti. */
+  function nactiSdilenyVypis() {
+    if (!global.caches) { otevriImport(); return; }
+    var klic = './sdileny-vypis';
+    caches.open('moje-finance-sdileni').then(function (c) {
+      return c.match(klic).then(function (odp) {
+        if (!odp) { otevriImport(); return; }
+        var nazev = decodeURIComponent(odp.headers.get('x-nazev') || 'vypis.csv');
+        return odp.blob().then(function (blob) {
+          c.delete(klic);
+          otevriImport();
+          var soubor;
+          try { soubor = new File([blob], nazev); } catch (e) { soubor = blob; soubor.name = nazev; }
+          nactiSouborVypisu(soubor);
+        });
+      });
+    }).catch(function () { otevriImport(); });
   }
 
   /**

@@ -170,12 +170,12 @@ with sync_playwright() as p:
     page.fill("#pole-castka", "42000")
     page.click("[data-vyberkat='p-vyplata']"); page.wait_for_timeout(450)
     kontrola("prijem zapsan", "42 000" in txt("#hero-prijmy"), txt("#hero-prijmy"))
-    kontrola("zbyva na den", "na den" in txt("#souhrn-rozdil-pod") or
-             "Zbývá" in txt("#souhrn-rozdil-pod"), txt("#souhrn-rozdil-pod"))
-
-    # ---------- V2: prstenec ----------
-    kontrola("prstenec vykreslen", page.query_selector("#prstenec .prstenec-cara") is not None)
-    kontrola("prstenec ukazuje procenta", "%" in txt(".prstenec-stred"), txt(".prstenec-stred"))
+    # ---------- V3.0: kolik dnes a ukazatel mesice ----------
+    kontrola("s prijmem ukazuje kolik dnes", "Dnes" in txt("#hero-popis"), txt("#hero-popis"))
+    kontrola("ukazatel mesice", page.is_visible("#hero-tempo") and "42 000" in txt("#hero-tempo"),
+             txt("#hero-tempo") if page.is_visible("#hero-tempo") else "skryto")
+    kontrola("karta dnesek se serii", page.is_visible("#karta-dnesek") and "1" in txt("#dnesek-serie"),
+             txt("#dnesek-serie") if page.is_visible("#karta-dnesek") else "skryto")
 
     # ---------- V1: dnes a tento tyden ----------
     kontrola("dnes ma castku", "1 104,5" in txt("#hero-dnes"), txt("#hero-dnes"))
@@ -187,6 +187,45 @@ with sync_playwright() as p:
              len(page.query_selector_all("#seznam-transakci .polozka")) == 4,
              str(len(page.query_selector_all("#seznam-transakci .polozka"))))
     page.click("[data-zrus='rozsah']"); page.wait_for_timeout(300)
+
+    # ---------- V3.0: vlastni klavesnice, vcera, ulozeni fajfkou ----------
+    page.click(".nav-tl[data-jdi='prehled']"); page.wait_for_timeout(300)
+    page.click("#tl-pridat"); page.wait_for_timeout(300)
+    kontrola("klavesnice je videt", page.is_visible("#kalk"))
+    for k in ["2", "5", "0", "+", "5", "0"]:
+        page.click("[data-kalk='%s']" % k)
+    kontrola("klavesnice pise do castky", page.input_value("#pole-castka") == "250+50",
+             page.input_value("#pole-castka"))
+    kontrola("klavesnice ukaze soucet", "300" in txt("#zapis-napoveda"), txt("#zapis-napoveda"))
+    page.click("[data-kalk='zpet']")
+    kontrola("mazani cislice", page.input_value("#pole-castka") == "250+5", page.input_value("#pole-castka"))
+    page.click("[data-kalk='C']")
+    for k in ["0", ",", "5", "5", "5"]:
+        page.click("[data-kalk='%s']" % k)
+    kontrola("nejvys dve desetinna mista", page.input_value("#pole-castka") == "0,55",
+             page.input_value("#pole-castka"))
+    page.click("[data-kalk='C']")
+    for k in ["8", "0"]:
+        page.click("[data-kalk='%s']" % k)
+    page.click("[data-zapisden]:nth-child(2)"); page.wait_for_timeout(150)
+    vcera = page.evaluate("(function(){var d=new Date();d.setDate(d.getDate()-1);return FData.naISO(d);})()")
+    kontrola("klepnuti na Vcera nastavi datum", page.input_value("#pole-datum") == vcera,
+             page.input_value("#pole-datum"))
+    page.click("#zapis-podrobnosti summary"); page.wait_for_timeout(150)
+    page.click("#pole-pozn"); page.wait_for_timeout(150)
+    kontrola("pri psani poznamky se klavesnice schova", not page.is_visible("#kalk"))
+    page.click("#zapis-podrobnosti summary"); page.wait_for_timeout(250)
+    page.click("[data-kalk='ok']"); page.wait_for_timeout(400)
+    kontrola("fajfka ulozila", page.is_hidden("#prekryv-zaznam"))
+    uloz = page.evaluate("FData.serazene().filter(function(t){return t.castka===80})[0] || null")
+    kontrola("ulozeno na vcera", bool(uloz) and uloz["datum"] == vcera, str(uloz))
+    page.click(".hlaska-zpet"); page.wait_for_timeout(300)
+    kontrola("vraceno", page.evaluate("FData.serazene().filter(function(t){return t.castka===80}).length") == 0)
+
+    # ---------- V3.0: uzavreni dne ----------
+    page.click("#tl-uzavrit-den"); page.wait_for_timeout(300)
+    kontrola("den uzavren", "uzavřený" in txt("#dnesek-text"), txt("#dnesek-text"))
+    kontrola("uzavreni ulozeno", page.evaluate("FData.serie().dnesUzavreno"))
 
     # ---------- V3: barevne ikony ----------
     pozadi = page.eval_on_selector_all("#seznam-transakci .polozka-ikona",
@@ -386,6 +425,24 @@ with sync_playwright() as p:
         page.click("[data-m='0']"); page.wait_for_timeout(400)
     kontrola("vyber mesice", "Leden" in txt("#mesic-nazev"), txt("#mesic-nazev"))
 
+    # ---------- V3.0: mesicni limit ----------
+    page.click(".nav-tl[data-jdi='nastaveni']"); page.wait_for_timeout(300)
+    page.click("#tl-limit"); page.wait_for_timeout(250)
+    page.fill("#d-limit", "30 000")
+    page.click("#dialog-ano"); page.wait_for_timeout(300)
+    kontrola("limit v nastaveni", "30 000" in txt("#limit-popis"), txt("#limit-popis"))
+    page.click(".nav-tl[data-jdi='prehled']"); page.wait_for_timeout(300)
+    kontrola("limit v ukazateli", "30 000" in txt("#hero-tempo"), txt("#hero-tempo"))
+    page.click(".nav-tl[data-jdi='nastaveni']"); page.wait_for_timeout(300)
+    page.click("#tl-limit"); page.wait_for_timeout(250)
+    page.fill("#d-limit", "")
+    page.click("#dialog-ano"); page.wait_for_timeout(300)
+    kontrola("limit zrusen", not page.evaluate("FData.stav().nastaveni.mesicniLimit"))
+    with page.expect_download() as dl:
+        page.click("#tl-kalendar")
+    ics = open(dl.value.path(), encoding="utf-8").read()
+    kontrola("pripominka do kalendare", "RRULE:FREQ=DAILY" in ics and "akce=vydaj" in ics, ics[:80])
+
     # ---------- export ----------
     csv_text = page.evaluate("FData.doCsv()")
     kontrola("csv ma radky", csv_text.count("\r\n") >= 4, str(csv_text.count("\r\n")))
@@ -429,6 +486,16 @@ with sync_playwright() as p:
     kontrola("bez zamku nabehne rovnou",
              page.is_visible("#pohled-prehled") and not page.is_visible("#zamek"))
     kontrola("data zustala", "41 196,5" in txt("#hero-zustatek"), txt("#hero-zustatek"))
+
+    # ---------- V3.0: zkratky z ikony a rovnou do zapisu ----------
+    page.goto("http://127.0.0.1:%d/index.html?akce=vydaj" % PORT); page.wait_for_timeout(900)
+    kontrola("zkratka otevre zapis", page.is_visible("#prekryv-zaznam"))
+    kontrola("adresa se uklidila", "akce" not in page.url, page.url)
+    page.click("#zaznam-zrusit"); page.wait_for_timeout(200)
+    page.click(".nav-tl[data-jdi='nastaveni']"); page.wait_for_timeout(300)
+    page.check("#pole-rovnou"); page.wait_for_timeout(200)
+    page.reload(); page.wait_for_timeout(900)
+    kontrola("po otevreni rovnou zapis", page.is_visible("#prekryv-zaznam"))
 
     b.close()
 

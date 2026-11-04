@@ -951,6 +951,103 @@
 
   /* ---------- rozhraní ---------- */
 
+
+  /* ---------- 3.0: limit na den, série, týden v kostce ---------- */
+
+  /** Měsíční strop na útraty: vlastní limit, jinak příjmy toho měsíce, jinak nic. */
+  function limitMesice(rok, mesic) {
+    var vlastni = Number(stav.nastaveni.mesicniLimit) || 0;
+    if (vlastni > 0) return { castka: vlastni, zdroj: 'limit' };
+    var prijmy = souhrn(vMesici(rok, mesic)).prijmy;
+    if (prijmy > 0) return { castka: prijmy, zdroj: 'prijmy' };
+    return null;
+  }
+
+  /**
+   * Kolik se dá dnes utratit, aby limit vydržel do konce měsíce.
+   * Počítá se z toho, co zbývalo ráno, rozděleného na dnešek a zbylé dny.
+   */
+  function naDnes() {
+    var d = new Date();
+    var rok = d.getFullYear(), mesic = d.getMonth();
+    var limit = limitMesice(rok, mesic);
+    if (!limit) return null;
+    var dnes = dnesISO();
+    var dniVMesici = new Date(rok, mesic + 1, 0).getDate();
+    var zbyvaDni = dniVMesici - d.getDate() + 1;            // včetně dneška
+    var vMes = vMesici(rok, mesic);
+    var predDneskem = souhrn(vMes.filter(function (t) { return t.datum < dnes; })).vydaje;
+    var dnesUtraceno = souhrn(vMes.filter(function (t) { return t.datum === dnes; })).vydaje;
+    var celkem = souhrn(vMes).vydaje;
+    var denni = (limit.castka - predDneskem) / zbyvaDni;
+    return {
+      limit: limit.castka, zdroj: limit.zdroj,
+      denni: denni,                       // dnešní příděl
+      zbyvaDnes: denni - dnesUtraceno,    // kolik z něj ještě zbývá
+      dnesUtraceno: dnesUtraceno,
+      utraceno: celkem,
+      zbyva: limit.castka - celkem,
+      zbyvaDni: zbyvaDni,
+      tempo: d.getDate() / dniVMesici      // kde by „měl“ být ukazatel
+    };
+  }
+
+  /** Den je „hotový“, když byl uzavřený, nebo v něm je ruční zápis. */
+  function denHotovy(iso, uzavrene, rucni) { return !!(uzavrene[iso] || rucni[iso]); }
+
+  /** Kolik dní v řadě je hotových (dnešek se počítá, jen když už je hotový). */
+  function serie() {
+    var uzavrene = {};
+    (stav.nastaveni.uzavreneDny || []).forEach(function (d) { uzavrene[d] = true; });
+    var rucni = {};
+    stav.transakce.forEach(function (t) { if (!t.imp && !t.zdroj) rucni[t.datum] = true; });
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    var dnes = naISO(d);
+    var dnesHotovo = denHotovy(dnes, uzavrene, rucni);
+    if (!dnesHotovo) d.setDate(d.getDate() - 1);
+    var n = 0;
+    while (n < 400 && denHotovy(naISO(d), uzavrene, rucni)) { n++; d.setDate(d.getDate() - 1); }
+    return { dni: n, dnesHotovo: dnesHotovo, dnesUzavreno: !!uzavrene[dnes], dnesRucne: !!rucni[dnes] };
+  }
+
+  function uzavriDen(iso) {
+    var n = stav.nastaveni;
+    var s = (n.uzavreneDny || []).filter(function (d) { return d !== iso; });
+    s.push(iso);
+    s.sort();
+    n.uzavreneDny = s.slice(-400);
+    uloz();
+  }
+
+  function zrusUzavreni(iso) {
+    var n = stav.nastaveni;
+    n.uzavreneDny = (n.uzavreneDny || []).filter(function (d) { return d !== iso; });
+    uloz();
+  }
+
+  /** Minulý týden (po–ne) proti průměru čtyř týdnů před ním. */
+  function minulyTyden() {
+    var po = pondeli(new Date()); po.setDate(po.getDate() - 7);
+    var ne = new Date(po); ne.setDate(ne.getDate() + 6);
+    var od = naISO(po), doKdy = naISO(ne);
+    var seznam = stav.transakce.filter(function (t) { return t.datum >= od && t.datum <= doKdy; });
+    var s = souhrn(seznam);
+    var predtim = [];
+    for (var i = 1; i <= 4; i++) {
+      var a = new Date(po); a.setDate(a.getDate() - 7 * i);
+      var b = new Date(a); b.setDate(b.getDate() + 6);
+      predtim.push(souhrnRozsah(naISO(a), naISO(b)).vydaje);
+    }
+    var nenulove = predtim.filter(function (x) { return x > 0; });
+    var prumer = nenulove.length ? nenulove.reduce(function (x, y) { return x + y; }, 0) / nenulove.length : null;
+    var kat = podleKategorii(seznam, 'vydaj');
+    return {
+      od: od, do: doKdy, vydaje: s.vydaje, prijmy: s.prijmy, pocet: s.pocetV,
+      prumer: prumer, podil: prumer ? (s.vydaje - prumer) / prumer : null,
+      nejKat: kat[0] || null
+    };
+  }
+
   global.FData = {
     KLIC: KLIC,
     MESICE: MESICE,
@@ -1000,6 +1097,12 @@
     souhrnRozsah: souhrnRozsah,
     souhrnDnes: souhrnDnes,
     souhrnTydne: souhrnTydne,
+    limitMesice: limitMesice,
+    naDnes: naDnes,
+    serie: serie,
+    uzavriDen: uzavriDen,
+    zrusUzavreni: zrusUzavreni,
+    minulyTyden: minulyTyden,
     trendyKategorii: trendyKategorii,
     sablony: sablony,
     rozpad: rozpad,

@@ -5,7 +5,8 @@
    jinak telefon podrží starou verzi z mezipaměti.
    --------------------------------------------------------------- */
 
-var VERZE = 'moje-finance-v5';
+var VERZE = 'moje-finance-v6';
+var SDILENI = 'moje-finance-sdileni';   // výpis poslaný přes „Sdílet“
 
 var SOUBORY = [
   './',
@@ -35,15 +36,36 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (klice) {
       return Promise.all(klice.map(function (k) {
-        return k === VERZE ? null : caches.delete(k);
+        return (k === VERZE || k === SDILENI) ? null : caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );
 });
 
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
+
+  // „Sdílet → Moje finance“ s výpisem z banky: soubor se odloží
+  // do mezipaměti a appka si ho po přesměrování vyzvedne.
+  if (e.request.method === 'POST' && url.origin === self.location.origin &&
+      url.searchParams.get('akce') === 'sdileni') {
+    e.respondWith(
+      e.request.formData().then(function (fd) {
+        var soubor = fd.get('vypis');
+        if (!soubor) return null;
+        return caches.open(SDILENI).then(function (c) {
+          return c.put('./sdileny-vypis', new Response(soubor, {
+            headers: { 'x-nazev': encodeURIComponent(soubor.name || 'vypis.csv') }
+          }));
+        });
+      }).catch(function () { return null; }).then(function () {
+        return Response.redirect('./?akce=sdileni', 303);
+      })
+    );
+    return;
+  }
+
+  if (e.request.method !== 'GET') return;
   if (url.origin !== self.location.origin) return;
 
   // Stránku ber nejdřív ze sítě (ať se nové verze projeví),
