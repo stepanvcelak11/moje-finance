@@ -5,13 +5,16 @@
    jinak telefon podrží starou verzi z mezipaměti.
    --------------------------------------------------------------- */
 
-var VERZE = 'moje-finance-v12';
+var VERZE = 'moje-finance-v13';
 var SDILENI = 'moje-finance-sdileni';   // výpis poslaný přes „Sdílet“
 
 var SOUBORY = [
   './',
   './index.html',
   './css/styl.css',
+  './css/vzhled.css',
+  './pismo/figtree-latin.woff2',
+  './pismo/figtree-latin-ext.woff2',
   './js/data.js',
   './js/ikony.js',
   './js/grafy.js',
@@ -24,8 +27,8 @@ var SOUBORY = [
   './js/zamek.js',
   './js/app.js',
   './manifest.webmanifest',
-  './ikony/ikona-192.png',
-  './ikony/ikona-512.png'
+  './ikony/appka-192.png',
+  './ikony/appka-512.png'
 ];
 
 self.addEventListener('install', function (e) {

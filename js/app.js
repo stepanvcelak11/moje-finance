@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '5.0';
+  var VERZE = '6.0';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -1836,10 +1836,6 @@
   function nastavTema(tema) {
     if (tema === 'auto') document.documentElement.removeAttribute('data-tema');
     else document.documentElement.setAttribute('data-tema', tema);
-    var tmave = tema === 'dark' ||
-      (tema !== 'light' && global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches);
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', tmave ? '#2b3597' : '#4b5ff0');
   }
 
   /* =================================================================
@@ -2536,9 +2532,14 @@
     var vv = global.visualViewport;
     var koren = document.documentElement.style;
     function obnov() {
-      var vyska = vv ? vv.height : global.innerHeight;
-      koren.setProperty('--plocha-vyska', Math.round(vyska) + 'px');
-      koren.setProperty('--plocha-shora', Math.round(vv ? vv.offsetTop : 0) + 'px');
+      // jen když je vysunutá klávesnice; jinak platí celá obrazovka (viz styl .prekryv)
+      if (vv && global.innerHeight - vv.height > 120) {
+        koren.setProperty('--plocha-vyska', Math.round(vv.height) + 'px');
+        koren.setProperty('--plocha-shora', Math.round(vv.offsetTop) + 'px');
+      } else {
+        koren.removeProperty('--plocha-vyska');
+        koren.removeProperty('--plocha-shora');
+      }
     }
     obnov();
     if (vv) { vv.addEventListener('resize', obnov); vv.addEventListener('scroll', obnov); }

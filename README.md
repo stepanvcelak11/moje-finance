@@ -9,6 +9,11 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 6.0 – nový vzhled a ikona**
+- lesní zelená, limetka a bílá, vlastní písmo Figtree (licence OFL, `pismo/`), tmavý i světlý režim
+- appka vyplní obrazovku až dolů i na telefonech, které appce z plochy hlásí menší výšku
+- barvy a tvary jsou v `css/vzhled.css`, rozložení v `css/styl.css`
+
 **Verze 5.0 – kratší Přehled a appka, která si sama všímá**
 - **Přehled** ukazuje jen to hlavní, další karty si zapnete dole přes *Upravit, co je na Přehledu*
 - **Všimněte si**: platba stržená dvakrát, nezvykle vysoká částka, zdražené předplatné, nová pravidelná platba
