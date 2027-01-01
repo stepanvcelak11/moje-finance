@@ -133,37 +133,40 @@
   }
 
   function stariHodnoty(p) {
-    if (!p.posledni) return 'hodnota zatím nezadaná';
+    if (!p.posledni) return 'zatím jen z pohybů na účtu';
     var dni = Math.round((D().zISO(D().dnesISO()) - D().zISO(p.posledni.d)) / 86400000);
-    return dni === 0 ? 'hodnota z dneška' : 'hodnota stará ' + dni + ' ' + (dni === 1 ? 'den' : (dni < 5 ? 'dny' : 'dní'));
+    return dni === 0 ? 'částka zadaná dnes' : 'částka zadaná před ' + dni + ' ' + (dni === 1 ? 'dnem' : 'dny');
   }
 
   function vykresliInvestice() {
     var s = D().souhrnInvestic(), html = '';
     if (!s.polozky.length) {
       html = '<div class="karta"><div class="karta-hlava"><h2>Přidejte svoje investice</h2></div>' +
-        '<p class="napoveda napoveda-nahore">Akcie, fondy, stavební spoření, krypto… Napíšete, kolik jste vložili a jakou to má teď hodnotu. ' +
-        'Další vklady už se berou jako přesun peněz, ne jako výdaj.</p>' +
+        '<p class="napoveda napoveda-nahore">Napište, kde zhruba kolik máte. Když pak z účtu něco pošlete brokerovi nebo od něj přijde zpátky, částka se sama upraví. ' +
+        'Růst a pokles cen appka nezná, číslo je tedy přibližné.</p>' +
         '<button class="tl tl-hlavni tl-siroke" data-nova-investice>+ Přidat investici</button></div>';
     } else {
-      html = '<div class="cisla"><div class="cislo-dl"><span>Hodnota teď</span><b>' + kc(s.hodnota) + '</b><i></i></div>' +
-        '<div class="cislo-dl"><span>Vloženo</span><b>' + kc(s.vlozeno) + '</b><i></i></div>' +
-        '<div class="cislo-dl"><span>' + (s.zisk < 0 ? 'Ztráta' : 'Zisk') + '</span><b>' + kc(Math.abs(s.zisk)) + '</b><i>' +
-        (s.vlozeno > 0 ? (s.zisk / s.vlozeno * 100).toFixed(1).replace('.', ',').replace('-', '−') + ' % z vloženého' : '') + '</i></div></div>' +
+      var odhad = s.polozky.some(function (p) { return p.jenOdhad; });
+      html = '<div class="cisla' + (s.seZiskem ? '' : ' cisla-dve') + '"><div class="cislo-dl"><span>Máte tam cca</span><b>' + kc(s.hodnota) +
+        '</b><i>' + (odhad ? 'podle vkladů a výběrů' : '') + '</i></div>' +
+        '<div class="cislo-dl"><span>Letos přidáno</span><b>' + (s.pridano < -0.5 ? '−' : '') + kc(Math.abs(s.pridano)) + '</b><i>z pohybů na účtech</i></div>' +
+        (s.seZiskem ? '<div class="cislo-dl"><span>' + (s.zisk < 0 ? 'Ztráta' : 'Zisk') + '</span><b>' + kc(Math.abs(s.zisk)) + '</b><i>' +
+          (s.vlozeno > 0 ? (s.zisk / s.vlozeno * 100).toFixed(1).replace('.', ',').replace('-', '−') + ' % z vloženého' : '') + '</i></div>' : '') + '</div>' +
         '<div class="karta">' + (s.polozky.length > 1 ? G().pruhPodilu(s.polozky.filter(function (p) { return p.hodnota > 0; }).map(function (p) {
           return { nazev: p.nazev, castka: p.hodnota, barva: p.barva };
         }), P.kc) : '') + s.polozky.map(function (p) {
           return '<button class="plan" data-investice="' + P.esc(p.id) + '"><span class="plan-hlava"><span><i class="tecka" style="background:' +
-            G().barva(p.barva) + '"></i> ' + P.esc(p.nazev) + '</span><span>' + kc(p.hodnota) + zisk(p.zisk, p.vlozeno) + '</span></span>' +
-            '<span class="plan-pod">vloženo ' + kc(p.vlozeno) + (s.hodnota > 0 ? ' · ' + Math.round(p.hodnota / s.hodnota * 100) + ' % celku' : '') +
+            G().barva(p.barva) + '"></i> ' + P.esc(p.nazev) + '</span><span>' + kc(p.hodnota) + (p.jenOdhad ? '' : zisk(p.zisk, p.vlozeno)) + '</span></span>' +
+            '<span class="plan-pod">' + [p.jenOdhad ? '' : 'vloženo ' + kc(p.vlozeno), s.hodnota > 0 ? Math.round(p.hodnota / s.hodnota * 100) + ' % celku' : '',
+              p.pridano ? 'letos ' + (p.pridano > 0 ? '+' : '−') + kc(Math.abs(p.pridano)) : ''].filter(Boolean).join(' · ') +
             '<br>' + stariHodnoty(p) + '</span></button>';
         }).join('') + '</div>' +
-        '<div class="tlacitka-radek"><button class="tl tl-hlavni" id="tl-hodnoty">Aktualizovat hodnoty</button>' +
+        '<div class="tlacitka-radek"><button class="tl tl-hlavni" id="tl-hodnoty">Opravit částky</button>' +
         '<button class="tl" data-vklad>↔ Vložit peníze</button><button class="tl" data-nova-investice>+ Přidat investici</button></div>';
       var v = D().vyvojInvestic(12);
       html += '<div class="karta"><div class="karta-hlava"><h2>Vývoj</h2></div>' + (v.length > 1
-        ? G().caraInvestic(v, [v[0].popis, v[v.length - 1].popis], P.kc)
-        : '<p class="graf-pod">Graf se ukáže příští měsíc. Stačí jednou za měsíc opsat aktuální hodnotu.</p>') + '</div>';
+        ? G().caraInvestic(v, [v[0].popis, v[v.length - 1].popis], P.kc, odhad)
+        : '<p class="graf-pod">Graf se ukáže příští měsíc. Když se cena hodně pohne, můžete částku kdykoli opravit.</p>') + '</div>';
     }
     html += '<div class="karta"><div class="karta-hlava"><h2>Co z toho může být</h2></div><div class="vyhled-pole">' +
       [['start', 'Na začátku'], ['mesicne', 'Měsíčně přidám'], ['vynos', 'Výnos % za rok'], ['roku', 'Kolik let']].map(function (x) {
@@ -194,26 +197,29 @@
 
   function dialogInvestice(id) {
     var s = D().stav(), u = id ? D().najdi(s.ucty, id) : null;
-    var vl = u ? Math.round(D().vlozeno(u) * 100) / 100 : '', ho = u ? Math.round(D().zustatekUctu(u.id) * 100) / 100 : '';
+    var vl = u && !u.jenOdhad ? Math.round(D().vlozeno(u) * 100) / 100 : '', ho = u ? Math.round(D().zustatekUctu(u.id) * 100) / 100 : '';
     P.dialog({
       titulek: u ? 'Upravit investici' : 'Nová investice', zamer: !u, ano: 'Uložit',
       telo: '<label>Název</label><input class="pole" id="d-nazev" maxlength="30" value="' + P.esc(u ? u.nazev : '') + '" placeholder="např. Portu, ETF, stavebko">' +
-        '<label>Kolik jste dosud vložili (' + P.esc(P.mena()) + ')</label><input class="pole" id="d-vlozeno" inputmode="decimal" value="' + vl + '">' +
-        '<label>Jakou to má teď hodnotu (' + P.esc(P.mena()) + ')</label><input class="pole" id="d-hodnota" inputmode="decimal" value="' + ho + '">' +
+        '<label>Kolik tam teď zhruba máte (' + P.esc(P.mena()) + ')</label><input class="pole" id="d-hodnota" inputmode="decimal" value="' + ho + '">' +
+        '<details class="podrobnosti"' + (vl === '' ? '' : ' open') + '><summary><span>Chci vidět i zisk</span><span class="podrobnosti-souhrn">nemusí být</span></summary>' +
+        '<label>Kolik jste dosud vložili (' + P.esc(P.mena()) + ')</label><input class="pole" id="d-vlozeno" inputmode="decimal" value="' + vl + '"></details>' +
         barvyVolby(u ? u.barva : D().investice().length % 8 + 1) +
         (u ? '<button class="tl tl-siroke" id="d-vklad">↔ Vložit peníze</button><button class="tl tl-nebezpeci tl-siroke" id="d-smaz">Smazat investici</button>' : ''),
       potvrd: function () {
         var nazev = P.$('d-nazev').value.trim(), v = P.castka(P.$('d-vlozeno').value), h = P.castka(P.$('d-hodnota').value);
         if (!nazev) { P.hlaska('Napište název investice.'); return false; }
-        if (isNaN(v)) { P.hlaska('Napište, kolik jste vložili.'); return false; }
-        if (isNaN(h)) h = v;
+        if (isNaN(h)) { P.hlaska('Napište, kolik tam zhruba máte.'); return false; }
+        var odhad = !P.$('d-vlozeno').value.trim();
+        if (!odhad && isNaN(v)) { P.hlaska('Vložená částka není číslo.'); return false; }
+        if (odhad) v = u ? D().vlozeno(u) : h;
         if (u) {
-          u.nazev = nazev; u.barva = Number(P.$('d-barva').value);
+          u.jenOdhad = odhad; u.nazev = nazev; u.barva = Number(P.$('d-barva').value);
           u.pocatek = Math.round(((Number(u.pocatek) || 0) + v - D().vlozeno(u)) * 100) / 100;
           if (Math.abs(h - ho) > 0.004) D().zapisHodnotu(u, h);
         } else {
           u = { id: D().noveId('u'), nazev: nazev, ikona: 'ui-grafy', barva: Number(P.$('d-barva').value),
-            investice: true, pocatek: v, od: D().dnesISO(), odCas: Date.now(), hodnoty: [] };
+            investice: true, jenOdhad: odhad, pocatek: v, od: D().dnesISO(), odCas: Date.now(), hodnoty: [] };
           s.ucty.push(u); D().zapisHodnotu(u, h);
         }
         D().ulozHned(); P.hlaska('Uloženo.');
@@ -241,7 +247,7 @@
   function dialogHodnot() {
     var p = D().souhrnInvestic().polozky;
     P.dialog({
-      titulek: 'Jaká je hodnota teď?', zamer: true, ano: 'Uložit',
+      titulek: 'Kolik tam teď máte?', zamer: true, ano: 'Uložit',
       telo: p.map(function (x, i) {
         return '<label>' + P.esc(x.nazev) + '</label><input class="pole" inputmode="decimal" id="d-h' + i + '" value="' + Math.round(x.hodnota * 100) / 100 + '">';
       }).join(''),
@@ -249,7 +255,7 @@
         var h = p.map(function (x, i) { return P.castka(P.$('d-h' + i).value); });
         if (h.some(isNaN)) { P.hlaska('Některá hodnota není číslo.'); return false; }
         p.forEach(function (x, i) { D().zapisHodnotu(D().najdi(D().stav().ucty, x.id), h[i]); });
-        D().ulozHned(); P.hlaska('Hodnoty uložené.');
+        D().ulozHned(); P.hlaska('Uloženo.');
         return true;
       }
     });

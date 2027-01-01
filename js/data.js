@@ -1053,14 +1053,20 @@
   }
 
   function souhrnInvestic() {
-    var s = { vlozeno: 0, hodnota: 0 };
+    // u `jenOdhad` se neví, kolik se vložilo; zisk se počítá jen ze zbytku
+    var s = { vlozeno: 0, hodnota: 0, zisk: 0, seZiskem: 0, pridano: 0 };
+    var letos = dnesISO().slice(0, 4) + '-01-01';
     s.polozky = investice().map(function (u) {
-      var p = { id: u.id, nazev: u.nazev, barva: u.barva, vlozeno: vlozeno(u), hodnota: hodnotaInvestice(u), posledni: posledniHodnota(u) };
+      var p = { id: u.id, nazev: u.nazev, barva: u.barva, vlozeno: vlozeno(u), hodnota: hodnotaInvestice(u), posledni: posledniHodnota(u), jenOdhad: !!u.jenOdhad };
       p.zisk = p.hodnota - p.vlozeno;
-      s.vlozeno += p.vlozeno; s.hodnota += p.hodnota;
+      p.pridano = stav.transakce.reduce(function (a, t) {
+        return t.typ !== 'prevod' || t.datum < letos ? a : a + (t.ucetDo === u.id ? t.castka : 0) - (t.ucet === u.id ? t.castka : 0);
+      }, 0);
+      s.pridano += p.pridano;
+      if (!p.jenOdhad) { s.vlozeno += p.vlozeno; s.zisk += p.zisk; s.seZiskem++; }
+      s.hodnota += p.hodnota;
       return p;
     }).sort(function (a, b) { return b.hodnota - a.hodnota; });
-    s.zisk = s.hodnota - s.vlozeno;
     return s;
   }
 

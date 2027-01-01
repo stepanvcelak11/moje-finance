@@ -12,8 +12,9 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 **Verze 4.1 – plány a investice** (*Účty → Plány / Investice*)
 - **Plány**: cíl, termín a kolik je našetřeno (ručně, nebo podle zůstatku účtu). Appka spočítá, kolik měsíčně odkládat,
   a porovná to s tím, co vám obvykle měsíčně zbude. Umí předvyplnit rezervu na 3 měsíce výdajů
-- **Investice**: vklad je přesun peněz, ne výdaj. Vložené peníze appka sleduje sama, aktuální hodnotu opíšete
-  od brokera (živé kurzy appka nestahuje, nemá server). Ukáže zisk, rozložení a vývoj
+- **Investice**: napíšete, kde zhruba kolik máte, a částka se dál upravuje podle vkladů a výběrů na účtu. Vklad není výdaj.
+  Platbu brokerovi appka pozná podle názvu investice, nebo podle toho, co jste jednou vybrali. Živé kurzy nestahuje,
+  takže číslo je přibližné; kdykoli ho jde opravit. Kdo vyplní i vloženou částku, uvidí zisk
 - **Co z toho může být**: výpočet, kolik naroste z pravidelného vkladu při zvoleném výnosu; je to výpočet, ne předpověď
 
 **Verze 4.0 – platby z e-mailu a srovnání měsíců a let**

@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '4.1';
+  var VERZE = '4.2';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -1879,6 +1879,25 @@
     return D.stav().ucty.filter(function (u) { return u.id !== ucet && u.ikona !== 'hotovost'; });
   }
 
+  /** Patří platba k některé investici? Buď jste to jednou vybrali, nebo je její název v textu platby. */
+  function investicePlatby(klic, text) {
+    var nauceno = (D.stav().nastaveni.investicePodleKlice || {})[klic];
+    if (klic && nauceno && D.najdi(D.investice(), nauceno)) return nauceno;
+    var slova = function (t) { return ' ' + D_bez(t).replace(/[^a-z0-9]+/g, ' ').trim() + ' '; };
+    var kde = slova(text);
+    var u = D.investice().filter(function (x) { var n = slova(x.nazev); return n.length >= 5 && kde.indexOf(n) >= 0; })[0];
+    return u ? u.id : null;
+  }
+
+  /** Zapamatuje si, že platby téhle protistrany jsou vklad do investice; jiná volba to zase zapomene. */
+  function zapamatujInvestici(klic, idUctu) {
+    if (!klic) return false;
+    var n = D.stav().nastaveni, m = n.investicePodleKlice = n.investicePodleKlice || {};
+    if (idUctu && D.najdi(D.investice(), idUctu)) { m[klic] = idUctu; return true; }
+    delete m[klic];
+    return false;
+  }
+
   /** Strany převodu. U příchozí platby patří otisk do `imp2`, `imp` je vždy strana, odkud peníze odešly. */
   function poliPresunu(p, ucet, druhy) {
     return p.typ === 'prijem'
@@ -1899,6 +1918,10 @@
       var k = D.najdi(s.kategorie, id);
       return !!k && k.typ === typ;
     }, hotovost ? hotovost.id : null);
+    r.pohyby.forEach(function (p) {
+      var inv = p.prevod ? null : investicePlatby(p.klic, p.nazev + ' ' + p.popis + ' ' + p.zprava);
+      if (inv) { p.presun = inv; p.kat = null; }
+    });
     FI.otisky(r.pohyby);
 
     // co už v appce je: stejný otisk = stejný řádek ze staršího výpisu
@@ -2070,8 +2093,10 @@
     }
     prirad(p);
     var dalsi = 0;
-    if (p.klic && !presun) {   // přesun platí jen pro tuhle platbu, stejné jméno může mít i jiná
-      if (!prevod) imp.nauceno[p.klic] = kat;
+    // přesun mezi účty platí jen pro tuhle platbu, stejné jméno může mít i jiná; vklad do investice se pamatuje
+    var jeInv = zapamatujInvestici(p.klic, presun);
+    if (p.klic && (!presun || jeInv)) {
+      if (!prevod && !presun) imp.nauceno[p.klic] = kat;
       imp.pohyby.forEach(function (x) {
         if (x === p || x.rucne || x.klic !== p.klic || x.typ !== p.typ) return;
         prirad(x);
@@ -3057,6 +3082,10 @@
       var jeKat = function (id) { var k = D.najdi(s.kategorie, id); return !!k && k.typ === p.typ; };
       var nahradni = p.typ === 'vydaj' ? 'k-jine' : 'p-jine';
       var nauceno = s.pravidla[p.klic];
+      if (!p.polozky.length) {
+        var iv = investicePlatby(p.klic, p.popis);
+        if (iv) { p.presun = iv; p.jiste = true; }
+      }
       if (!p.jiste && !p.polozky.length && nauceno && jeKat(nauceno)) { p.kat = nauceno; p.jiste = true; }
       if (!jeKat(p.kat)) { p.kat = jeKat(nahradni) ? nahradni : (D.kategorieTypu(p.typ)[0] || {}).id; p.jiste = false; }
       p.polozky.forEach(function (x) { if (!jeKat(x.kat)) x.kat = p.kat; });
@@ -3163,7 +3192,7 @@
     Object.keys(posta.ucty).forEach(function (b) {
       if (posta.ucty[b] !== '+') return;
       var u = { id: D.noveId('u'), nazev: nazevBanky(b), ikona: 'banka', pocatek: 0, barva: s.ucty.length % 8 + 1 };
-      if (jeInvestice(b)) { u.investice = true; u.ikona = 'ui-grafy'; u.hodnoty = []; }
+      if (jeInvestice(b)) { u.investice = true; u.jenOdhad = true; u.ikona = 'ui-grafy'; u.hodnoty = []; }
       s.ucty.push(u); posta.ucty[b] = u.id;
     });
     vybrane.forEach(function (p) {
@@ -3229,9 +3258,10 @@
       if (i !== null) {
         var p = posta.d.pohyby[Number(i)];
         if (e.target.value.indexOf('__ucet:') === 0) {
-          p.presun = e.target.value.slice(7); p.jiste = true; vykresliPostu(); return;
+          p.presun = e.target.value.slice(7); p.jiste = true; zapamatujInvestici(p.klic, p.presun); vykresliPostu(); return;
         }
         p.presun = null;
+        zapamatujInvestici(p.klic, null);
         posta.rucne[p.klic] = e.target.value;
         // stejný obchod v dávce se srovná taky
         posta.d.pohyby.forEach(function (x) {

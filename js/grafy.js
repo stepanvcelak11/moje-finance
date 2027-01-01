@@ -266,18 +266,18 @@
   }
 
   /** Hodnota proti vloženému (investice i výhled). `popisky` jsou pod grafem. */
-  function caraInvestic(body, popisky, formatuj) {
+  function caraInvestic(body, popisky, formatuj, bezVlozeneho) {
     var S = 300, V = 120, max = 1;
-    body.forEach(function (b) { max = Math.max(max, b.hodnota, b.vlozeno); });
+    body.forEach(function (b) { max = Math.max(max, b.hodnota, bezVlozeneho ? 0 : b.vlozeno); });
     var hod = cesta(body.map(function (b) { return b.hodnota; }), S, V, max);
     return '<div class="osa-max">' + esc(formatuj(Math.round(max))) + '</div>' +
       '<svg class="cara-svg" viewBox="0 0 ' + S + ' ' + V + '" preserveAspectRatio="none" role="img" aria-label="Hodnota a vložené peníze">' +
       '<path class="cara-plocha" d="' + hod + ' L' + S + ' ' + V + ' L0 ' + V + ' Z"/>' +
-      '<path class="cara-minule" d="' + cesta(body.map(function (b) { return b.vlozeno; }), S, V, max) + '"/>' +
+      (bezVlozeneho ? '' : '<path class="cara-minule" d="' + cesta(body.map(function (b) { return b.vlozeno; }), S, V, max) + '"/>') +
       '<path class="cara-ted" d="' + hod + '"/></svg>' +
       '<div class="osa-kraje">' + popisky.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('') + '</div>' +
-      '<div class="legenda"><span><i class="cara-vzorek cara-vzorek-ted"></i>Hodnota</span>' +
-      '<span><i class="cara-vzorek cara-vzorek-minule"></i>Vloženo</span></div>';
+      (bezVlozeneho ? '' : '<div class="legenda"><span><i class="cara-vzorek cara-vzorek-ted"></i>Hodnota</span>' +
+      '<span><i class="cara-vzorek cara-vzorek-minule"></i>Vloženo</span></div>');
   }
 
   /** Body čáry na plátně 0 0 300 110. */

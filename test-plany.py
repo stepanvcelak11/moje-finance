@@ -96,7 +96,7 @@ with sync_playwright() as p:
     # ---------- investice ----------
     cast("investice")
     page.click("[data-nova-investice]"); page.wait_for_timeout(200)
-    page.fill("#d-nazev", "Portu"); page.fill("#d-vlozeno", "50000"); page.fill("#d-hodnota", "55000"); uloz()
+    page.fill("#d-nazev", "Portu"); page.click(".podrobnosti summary >> visible=true"); page.fill("#d-vlozeno", "50000"); page.fill("#d-hodnota", "55000"); uloz()
     kontrola("vlozeno a hodnota", souhrn() == [50000, 55000], souhrn())
     kontrola("zisk 10 %", "10,0 %" in txt("#majetek-investice"), txt("#majetek-investice"))
     na = ev("FData.celkovyZustatek()"); vyd = ev("FData.souhrn(FData.vMesici(2026,8)).vydaje")
@@ -110,7 +110,7 @@ with sync_playwright() as p:
     page.evaluate("id => FData.pridejTransakci({datum:'2026-08-15',castka:3000,typ:'prevod',kat:null,ucet:'u-karta',ucetDo:id,pozn:''})", idp)
     kontrola("starsi vklad se nezapocte dvakrat", souhrn() == [52000, 57000], souhrn())
     page.click("[data-nova-investice]"); page.wait_for_timeout(200)
-    page.fill("#d-nazev", "Krypto"); page.fill("#d-vlozeno", "10000"); page.fill("#d-hodnota", "8000"); uloz()
+    page.fill("#d-nazev", "Krypto"); page.click(".podrobnosti summary >> visible=true"); page.fill("#d-vlozeno", "10000"); page.fill("#d-hodnota", "8000"); uloz()
     page.click("#tl-hodnoty"); page.wait_for_timeout(200)
     page.fill("#d-h0", "60000"); uloz()
     kontrola("hodnoty naraz", souhrn() == [62000, 68000], souhrn())
@@ -149,8 +149,50 @@ with sync_playwright() as p:
     kontrola("broker poznan, novy se zalozi", page.eval_on_selector("[data-postaucet='inv:Portu']", "e => e.value") == idp and
              page.eval_on_selector("[data-postaucet='inv:XTB']", "e => e.value") == "+")
     page.click("#posta-zapsat"); page.wait_for_timeout(400)
-    kontrola("vklady z e-mailu pricteny", souhrn() == [63200, 70200], souhrn())
+    kontrola("vklady z e-mailu pricteny", souhrn() == [62500, 70200], souhrn())
     kontrola("XTB je investice", ev("FData.investice().length") == 3)
+
+    # ---------- jen odhad: kolik kde mam, dal podle pohybu na uctu ----------
+    ev("""(function(){var s=FData.stav(); s.transakce=[]; s.cile=[]; s.ucty=FData.bezneUcty(); FData.ulozHned();})()""")
+    page.reload(); page.wait_for_timeout(600)
+    page.click(".nav-tl[data-jdi='ucty']"); cast("investice")
+    for n, c in (("Akcie", "80000"), ("XTB", "20000")):
+        page.click("[data-nova-investice]"); page.wait_for_timeout(200)
+        page.fill("#d-nazev", n); page.fill("#d-hodnota", c); uloz()
+    t = txt("#majetek-investice")
+    kontrola("bez zisku a ztraty", "Zisk" not in t and "Ztráta" not in t and "100 000 Kč" in t, t)
+    # vcerejsi zadani, dnesni pohyby
+    ev("FData.investice().forEach(function(u){u.od='2026-08-31';u.hodnoty[0].d='2026-08-31'}), FData.ulozHned()")
+    def vypis(radky):
+        csv = "Datum;Částka;Měna;Název protiúčtu\n" + "".join("%s;%s;CZK;%s\n" % r for r in radky)
+        page.click(".nav-tl[data-jdi='ucty']"); cast("ucty")
+        page.click("#pohled-ucty [data-akce='import']"); page.wait_for_timeout(300)
+        page.click("[data-impucet='u-karta']")
+        page.set_input_files("#pole-vypis", {"name": "a.csv", "mimeType": "text/csv", "buffer": csv.encode()}); page.wait_for_timeout(700)
+    def zapis():
+        page.click("#import-zapsat"); page.wait_for_timeout(400); page.click("#dialog-ne"); page.wait_for_timeout(200)
+    vypis([("01.09.2026", "-3000,00", "XTB S.A."), ("02.09.2026", "-2000,00", "Lynx Broker"), ("03.09.2026", "1000,00", "XTB S.A."), ("04.09.2026", "-300,00", "Lidl")])
+    t = txt("#import-telo")
+    kontrola("XTB poznano podle nazvu", "Přesun → XTB" in t and "Přesun z: XTB" in t, t)
+    i = page.evaluate("[].filter.call(document.querySelectorAll('#import-telo .imp-radek'), function(r){return /Lynx/i.test(r.textContent)})[0].querySelector('[data-impkat]').getAttribute('data-impkat')")
+    page.click("#import-telo [data-impkat='%s']" % i); page.wait_for_timeout(200)
+    page.click("[data-impvyber='__ucet:%s']" % ev("FData.investice()[0].id")); page.wait_for_timeout(200)
+    zapis()
+    def hod(): return ev("FData.investice().map(function(u){return FData.zustatekUctu(u.id)})")
+    kontrola("castky upraveny podle uctu", hod() == [82000, 22000], hod())
+    kontrola("vydaj je jen Lidl", ev("FData.souhrn(FData.vMesici(2026,8)).vydaje") == 300)
+    vypis([("15.09.2026", "-2500,00", "Lynx Broker")])
+    kontrola("podruhe uz to vi samo", "Přesun → Akcie" in txt("#import-telo"), txt("#import-telo"))
+    zapis()
+    kontrola("dalsi vklad pricten", hod() == [84500, 22000], hod())
+    d = {"v": 1, "p": [{"id": "l1", "d": "2026-09-18", "c": -500, "n": "Lynx Broker", "k": "k-jine", "u": "rb"}]}
+    page.evaluate("h => { location.hash = h; }", "#davka=j." + base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("="))
+    page.wait_for_timeout(500); page.click("#posta-zapsat"); page.wait_for_timeout(300)
+    kontrola("pozna to i z e-mailu", hod() == [85000, 22000], hod())
+    page.click(".nav-tl[data-jdi='ucty']"); cast("investice")
+    kontrola("letos pridano", "7 000 Kč" in txt("#majetek-investice .cisla"), txt("#majetek-investice .cisla"))
+    page.wait_for_timeout(300)
+    if SNIMKY: page.screenshot(path=os.path.join(SNIMKY, "odhad.png"))
 
     b.close()
 
