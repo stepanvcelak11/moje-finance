@@ -34,13 +34,13 @@
 
     <div class="karta start" id="karta-start" hidden>
       <h2 class="start-nadpis">Jak chcete začít?</h2>
-      <button class="start-volba start-volba-hlavni" data-akce="import">
-        <span class="start-ikona" data-ikona="ui-nahrat"></span>
-        <span><b>Načíst výpis z banky</b><i>Platby kartou se zapíšou a roztřídí samy. Stačí jednou za čas.</i></span>
-      </button>
-      <button class="start-volba" data-akce="pridat">
+      <button class="start-volba start-volba-hlavni" data-akce="pridat">
         <span class="start-ikona" data-ikona="ui-plus"></span>
-        <span><b>Zapsat útratu ručně</b><i>Částka a klepnutí na kategorii – víc nic.</i></span>
+        <span><b>Zapsat první útratu</b><i>Částka a klepnutí na kategorii, víc nic.</i></span>
+      </button>
+      <button class="start-volba" data-akce="zaloha">
+        <span class="start-ikona" data-ikona="ui-nahrat"></span>
+        <span><b>Načíst zálohu</b><i>Když už jste appku měli a máte z ní soubor.</i></span>
       </button>
     </div>
 
@@ -74,6 +74,12 @@
     <div class="rychle-pas" id="rychle-pas" hidden>
       <div class="rychle-nadpis">Rychle zapsat <span>jedním klepnutím</span></div>
       <div class="rychle-chipy" id="rychle-chipy"></div>
+    </div>
+
+    <div class="karta" id="karta-zamek" hidden>
+      <div class="karta-hlava"><h2>Zamkněte si finance</h2><span class="zamek-ikona" data-ikona="ui-zamek"></span></div>
+      <p class="zaloha-text">PIN, otisk nebo obličej. Data se v telefonu zašifrují a appka se sama zamkne, když ji zavřete.</p>
+      <div class="zaloha-tl"><button class="tl" id="tl-zamek-ne">Teď ne</button><button class="tl tl-hlavni" id="tl-zamek-ano">Nastavit PIN</button></div>
     </div>
 
     <div class="karta" id="karta-zaloha" hidden>
@@ -115,12 +121,6 @@
         <button class="smaz-x" id="tl-tyden-pryc" aria-label="Skrýt" data-ikona="ui-zavrit"></button>
       </div>
       <div id="tyden-obsah"></div>
-    </div>
-
-    <div class="karta pripominka" id="karta-import" hidden>
-      <span class="pripominka-ikona" data-ikona="ui-nahrat"></span>
-      <span class="pripominka-text" id="import-pripominka"></span>
-      <button class="tl tl-hlavni tl-male" data-akce="import">Načíst</button>
     </div>
 
     <div class="karta" id="karta-kategorie">
@@ -213,7 +213,6 @@
     <div id="majetek-ucty">
     <div id="seznam-uctu"></div>
     <div class="tlacitka-radek">
-      <button class="tl tl-hlavni tl-radek" data-akce="import"><span data-ikona="ui-nahrat"></span> Načíst výpis z banky</button>
       <button class="tl" id="tl-novy-ucet">+ Nový účet</button>
       <button class="tl" id="tl-prevod">↔ Převod mezi účty</button>
     </div>
@@ -314,6 +313,11 @@
       <span data-ikona="ui-grafy"></span> Grafy a rozbory
     </button>
 
+    <div class="karta" id="karta-zabezpeceni">
+      <div class="karta-hlava"><h2>Zabezpečení</h2></div>
+      <div id="stav-zamku"></div>
+    </div>
+
     <div class="karta" id="karta-navyky">
       <div class="karta-hlava"><h2>Aby se na to nezapomínalo</h2></div>
       <div class="navyk-radek">
@@ -332,7 +336,7 @@
         <span><b>Po otevření rovnou zapisovat</b><i>Appka naskočí přímo do zápisu s klávesnicí. Přehled je pod tlačítkem Zrušit.</i></span>
         <input type="checkbox" id="pole-rovnou" class="prepinac-pole">
       </label>
-      <p class="napoveda" style="margin-top:10px">Tip: podržte prst na ikoně appky na ploše – nabídne <b>Zapsat výdaj</b> a <b>Načíst výpis</b>. Výpis z banky můžete do appky i <b>Sdílet</b> rovnou ze Stažených souborů (Android).</p>
+      <p class="napoveda" style="margin-top:10px">Tip: podržte prst na ikoně appky na ploše – nabídne <b>Zapsat výdaj</b> a <b>Zapsat příjem</b>.</p>
     </div>
 
     <div class="karta" id="karta-posta">
@@ -340,14 +344,9 @@
       <p class="napoveda napoveda-nahore">Claude jednou za měsíc projde bankovní e-maily, platby roztřídí a pošle vám odkaz. Klepnete na něj, nebo ho zkopírujete a vložíte sem.</p>
       <button class="tl tl-hlavni tl-siroke tl-radek" style="margin-top:0" id="tl-posta"><span data-ikona="ui-nahrat"></span> Vložit zkopírovaný odkaz</button>
       <div class="statistika" id="stav-posty"></div>
-    </div>
-
-    <div class="karta">
-      <div class="karta-hlava"><h2>Výpis z banky</h2></div>
-      <p class="napoveda napoveda-nahore">Místo zapisování každé platby načtěte jednou za čas výpis z internetového bankovnictví (CSV nebo GPC). Kategorie se doplní samy a co opravíte, si appka pamatuje.</p>
-      <button class="tl tl-hlavni tl-siroke tl-radek" style="margin-top:0" data-akce="import"><span data-ikona="ui-nahrat"></span> Načíst výpis</button>
       <div class="statistika" id="stav-pravidel"></div>
     </div>
+
 
 
     <details class="karta sbalovaci" id="sbal-rozpocty">
@@ -376,11 +375,6 @@
       </div>
       <p class="napoveda napoveda-nahore">Nájem, telefon, pojistka… Aplikace je zapíše sama, jakmile nastane den v měsíci.</p>
       <div id="seznam-pravidelnych"></div>
-    </div>
-
-    <div class="karta" id="karta-zabezpeceni">
-      <div class="karta-hlava"><h2>Zabezpečení</h2></div>
-      <div id="stav-zamku"></div>
     </div>
 
     <div class="karta">
@@ -548,22 +542,6 @@
   </div>
 </div>
 
-<!-- ============ VÝPIS Z BANKY ============ -->
-<div class="prekryv" id="prekryv-import" hidden>
-  <div class="list list-plny" role="dialog" aria-modal="true" aria-label="Výpis z banky">
-    <div class="list-hlava">
-      <button class="list-zavrit" id="import-zavrit">Zavřít</button>
-      <strong>Výpis z banky</strong>
-      <span style="width:52px"></span>
-    </div>
-    <div class="list-telo" id="import-telo"></div>
-    <div class="list-pata" id="import-pata" hidden>
-      <button class="tl tl-hlavni" id="import-zapsat">Zapsat</button>
-    </div>
-  </div>
-</div>
-<input type="file" id="pole-vypis" hidden>
-
 <!-- ============ PLATBY Z E-MAILU ============ -->
 <div class="prekryv" id="prekryv-posta" hidden>
   <div class="list list-plny" role="dialog" aria-modal="true" aria-label="Platby z e-mailu">
@@ -600,13 +578,19 @@
       PINem se data v telefonu zašifrují. <b>Zapomenutý PIN nejde obnovit</b> –
       stáhněte si čas od času zálohu ve <i>Víc → Data</i>.
     </p>
+    <button class="odkaz" id="zamek-zrusit" hidden>Zrušit</button>
+    <button class="odkaz" id="zamek-zapomenuty" hidden>Zapomenutý PIN?</button>
+    <div class="zamek-pomoc" id="zamek-pomoc" hidden>
+      <p>PIN nejde obnovit a bez něj data nikdo nepřečte. Můžete je smazat, začít znovu a načíst zálohu, pokud ji máte.</p>
+      <button class="tl tl-nebezpeci" id="zamek-smazat">Smazat data a začít znovu</button>
+    </div>
   </div>
 </div>
 
 <script src="js/ikony.js"></script>
 <script src="js/data.js"></script>
 <script src="js/grafy.js"></script>
-<script src="js/import.js"></script>
+<script src="js/obchody.js"></script>
 <script src="js/rozbory.js"></script>
 <script src="js/prehledy.js"></script>
 <script src="js/plany.js"></script>

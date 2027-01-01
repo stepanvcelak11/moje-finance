@@ -12,7 +12,7 @@ import test_hodiny
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = 8777
-PIN = "1234"
+PIN = "2580"
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     zadej_pin(PIN, potvrdit=True)
     page.wait_for_timeout(300)
     kontrola("zada zopakovat PIN", "Zopakujte" in txt("#zamek-popis"), txt("#zamek-popis"))
-    zadej_pin("9999", potvrdit=True)
+    zadej_pin("7531", potvrdit=True)
     page.wait_for_timeout(400)
     kontrola("neshodny PIN odmitnut", "neshoduje" in txt("#zamek-chyba"), txt("#zamek-chyba"))
     zadej_pin(PIN, potvrdit=True); page.wait_for_timeout(250)
@@ -482,7 +482,10 @@ with sync_playwright() as p:
     # ---------- vypnuti zamku ----------
     page.click(".nav-tl[data-jdi='nastaveni']"); page.wait_for_timeout(400)
     page.click("[data-zamek='vypnout']"); page.wait_for_timeout(350)
-    page.click("#dialog-ano"); page.wait_for_timeout(800)
+    page.fill("#d-pin", "9876"); page.click("#dialog-ano"); page.wait_for_timeout(1500)
+    kontrola("bez spravneho PINu zamek nejde vypnout", page.is_visible("#prekryv-dialog") and
+             page.evaluate("FZamek.jeZapnut()"))
+    page.fill("#d-pin", PIN); page.click("#dialog-ano"); page.wait_for_timeout(2500)
     ulozene = page.evaluate("Object.keys(localStorage)")
     kontrola("po vypnuti zamku je trezor pryc",
              "moje-finance-trezor-v1" not in ulozene, str(ulozene))

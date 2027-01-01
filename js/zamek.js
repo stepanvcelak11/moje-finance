@@ -31,6 +31,8 @@
   var chybnych = 0;
   var blokovanoDo = 0;
   var zamceno = true;
+  var mazani = 0;            // kolikrát se klepnulo na smazání při zapomenutém PINu
+  var POKUSY = 'moje-finance-pokusy';   // přežijí zavření appky, jinak by čekání šlo obejít
 
   /* ---------- drobnosti ---------- */
 
@@ -60,6 +62,29 @@
 
   function naBajty(text) { return new TextEncoder().encode(text); }
   function zBajtu(buf) { return new TextDecoder().decode(buf); }
+
+  function nactiPokusy() {
+    try {
+      var p = JSON.parse(global.localStorage.getItem(POKUSY)) || {};
+      chybnych = Number(p.n) || 0;
+      // posunuté hodiny v telefonu nesmí zamknout na věky
+      blokovanoDo = Math.min(Number(p.kdy) || 0, Date.now() + 300000);
+    } catch (e) { /* nic uloženého */ }
+  }
+
+  function ulozPokusy() {
+    try {
+      if (chybnych) global.localStorage.setItem(POKUSY, JSON.stringify({ n: chybnych, kdy: blokovanoDo }));
+      else global.localStorage.removeItem(POKUSY);
+    } catch (e) { /* plné úložiště */ }
+  }
+
+  /** 0000, 1234, 9876, 1212… – to, co zkusí každý jako první. */
+  function jeSlaby(pin) {
+    var krok = pin.charCodeAt(1) - pin.charCodeAt(0), rada = Math.abs(krok) <= 1;
+    for (var i = 1; i < pin.length; i++) if (pin.charCodeAt(i) - pin.charCodeAt(i - 1) !== krok) rada = false;
+    return rada || /^(\d\d)\1+$/.test(pin);
+  }
 
   /* ---------- šifrování ---------- */
 
@@ -243,7 +268,14 @@
       D.nastavSifru(sifra);
       zamceno = false;
       chybnych = 0;
+      blokovanoDo = 0;
+      ulozPokusy();
     });
+  }
+
+  function overPin(pin) {
+    var p = obalka.pin;
+    return klicZPinu(pin, zB64(p.sul), p.iter || ITERACI).then(function (kek) { return rozbal(p, kek); });
   }
 
   function zmenPin(stary, novy) {
@@ -325,6 +357,8 @@
 
   function hlidejPozadi() {
     document.addEventListener('visibilitychange', function () {
+      // v přehledu spuštěných aplikací ať nejsou vidět částky
+      document.body.classList.toggle('soukromi', document.hidden && !!obalka);
       if (document.hidden) {
         skrytoOd = Date.now();
       } else if (!zamceno && skrytoOd && Date.now() - skrytoOd > prodleva()) {
@@ -337,11 +371,14 @@
 
   function vykresliZamek() {
     var nastavuje = (rezim === 'nastavit' || rezim === 'potvrdit');
+    document.querySelector('.zamek-znak').innerHTML = global.FIkony.svg('ui-zamek');
     $('zamek-nadpis').textContent = nastavuje ? 'Zabezpečení' : 'Moje finance';
     $('zamek-popis').textContent =
       rezim === 'nastavit' ? 'Zvolte PIN (4 až 6 číslic)' :
       rezim === 'potvrdit' ? 'Zopakujte PIN' : 'Zadejte PIN';
     $('zamek-poznamka').hidden = !(rezim === 'nastavit');
+    $('zamek-zrusit').hidden = !nastavuje;
+    $('zamek-zapomenuty').hidden = nastavuje;
 
     var delka = nastavuje ? DELKA_MAX : (obalka ? obalka.delka || DELKA_MAX : DELKA_MAX);
     var tecky = '';
@@ -405,6 +442,7 @@
     var pin = zadano;
     if (rezim === 'nastavit') {
       if (pin.length < DELKA_MIN) { chyba('Aspoň ' + DELKA_MIN + ' číslice.'); return; }
+      if (jeSlaby(pin)) { zadano = ''; chyba('Ten by šel snadno uhodnout. Zvolte jiný.'); vykresliZamek(); return; }
       prvniPin = pin;
       zadano = '';
       rezim = 'potvrdit';
@@ -421,6 +459,7 @@
       $('zamek-popis').textContent = 'Zamykám data…';
       zalozTrezor(pin).then(function () {
         schovejAPust();
+        if (global.F && global.F.poZapnuti) global.F.poZapnuti();
       }).catch(function () {
         rezim = 'nastavit'; zadano = ''; prvniPin = '';
         chyba('Nepovedlo se zapnout zámek.');
@@ -441,9 +480,33 @@
       } else {
         chyba('Špatný PIN.');
       }
+      ulozPokusy();
       $('zamek-popis').textContent = 'Zadejte PIN';
       vykresliZamek();
     });
+  }
+
+  /** Zapomenutý PIN: data přečíst nejde, zbývá začít znovu a načíst zálohu. */
+  function zapomenutyPin() {
+    mazani = 0;
+    $('zamek-pomoc').hidden = false;
+    $('zamek-zapomenuty').hidden = true;
+    $('zamek-smazat').textContent = 'Smazat data a začít znovu';
+  }
+
+  function smazZamceneData() {
+    if (!mazani++) { $('zamek-smazat').textContent = 'Opravdu smazat? Nejde to vrátit'; return; }
+    D.smazZamcene().then(function () {
+      chybnych = 0; ulozPokusy();
+      global.location.reload();
+    });
+  }
+
+  function zrusNastaveni() {
+    rezim = null; zadano = ''; prvniPin = '';
+    chyba('');
+    $('zamek').hidden = true;
+    document.body.classList.remove('zamceno');
   }
 
   function zkusBiometriku() {
@@ -459,6 +522,7 @@
 
   function schovejAPust() {
     $('zamek').hidden = true;
+    $('zamek-pomoc').hidden = true;
     document.body.classList.remove('zamceno');
     zadano = ''; prvniPin = '';
     if (poSpusteni) { var f = poSpusteni; poSpusteni = null; f(); }
@@ -476,7 +540,12 @@
       if (b && !b.disabled) stiskni(b.getAttribute('data-kl'));
     });
 
+    $('zamek-zrusit').addEventListener('click', zrusNastaveni);
+    $('zamek-zapomenuty').addEventListener('click', zapomenutyPin);
+    $('zamek-smazat').addEventListener('click', smazZamceneData);
+
     obalka = nactiObalku();
+    nactiPokusy();
 
     if (obalka) {
       zamceno = true;
@@ -521,6 +590,8 @@
     zapniBiometriku: zapniBiometriku,
     vypniBiometriku: vypniBiometriku,
     zmenPin: zmenPin,
+    overPin: overPin,
+    jeSlaby: jeSlaby,
     vypniZamek: vypniZamek,
     zapniZamek: zapniZamek,
     DELKA_MIN: DELKA_MIN,

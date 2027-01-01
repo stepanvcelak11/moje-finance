@@ -5,8 +5,7 @@
    jinak telefon podrží starou verzi z mezipaměti.
    --------------------------------------------------------------- */
 
-var VERZE = 'moje-finance-v13';
-var SDILENI = 'moje-finance-sdileni';   // výpis poslaný přes „Sdílet“
+var VERZE = 'moje-finance-v14';
 
 var SOUBORY = [
   './',
@@ -18,7 +17,7 @@ var SOUBORY = [
   './js/data.js',
   './js/ikony.js',
   './js/grafy.js',
-  './js/import.js',
+  './js/obchody.js',
   './js/rozbory.js',
   './js/prehledy.js',
   './js/plany.js',
@@ -44,7 +43,7 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (klice) {
       return Promise.all(klice.map(function (k) {
-        return (k === VERZE || k === SDILENI) ? null : caches.delete(k);
+        return k === VERZE ? null : caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -52,26 +51,6 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
-
-  // „Sdílet → Moje finance“ s výpisem z banky: soubor se odloží
-  // do mezipaměti a appka si ho po přesměrování vyzvedne.
-  if (e.request.method === 'POST' && url.origin === self.location.origin &&
-      url.searchParams.get('akce') === 'sdileni') {
-    e.respondWith(
-      e.request.formData().then(function (fd) {
-        var soubor = fd.get('vypis');
-        if (!soubor) return null;
-        return caches.open(SDILENI).then(function (c) {
-          return c.put('./sdileny-vypis', new Response(soubor, {
-            headers: { 'x-nazev': encodeURIComponent(soubor.name || 'vypis.csv') }
-          }));
-        });
-      }).catch(function () { return null; }).then(function () {
-        return Response.redirect('./?akce=sdileni', 303);
-      })
-    );
-    return;
-  }
 
   if (e.request.method !== 'GET') return;
   if (url.origin !== self.location.origin) return;

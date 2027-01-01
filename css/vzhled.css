@@ -192,3 +192,18 @@ button:focus-visible { outline: 3px solid var(--akcent); outline-offset: 2px; }
 .start-volba-hlavni { background: var(--limetka); color: #10201a; }
 .start-volba-hlavni i { color: #33450f; }
 .start-volba-hlavni .start-ikona { background: var(--les); color: var(--limetka); }
+
+/* ---------- zámek ---------- */
+#klavesnice { justify-items: center; }
+#klavesnice .kl-tl { width: 74px; }
+.zamek-znak { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 22px; background: var(--les); color: var(--limetka); }
+.zamek-ikona { color: var(--akcent); }
+.zamek-ikona .ik { width: 22px; height: 22px; }
+#zamek-zrusit, #zamek-zapomenuty { margin-top: 16px; padding: 8px 14px; }
+.zamek-pomoc { margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.zamek-pomoc p { margin: 0 0 10px; }
+/* náhled v přehledu spuštěných aplikací */
+body.soukromi::after {
+  content: 'Kč'; position: fixed; inset: 0 0 -140px; z-index: 400; display: grid; place-items: center;
+  background: var(--les); color: var(--limetka); font-size: 64px; font-weight: 900; letter-spacing: -.05em;
+}

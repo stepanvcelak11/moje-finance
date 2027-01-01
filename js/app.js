@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '6.0';
+  var VERZE = '6.1';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -106,7 +106,6 @@
     $('prekryv-dialog').hidden = true;
     dialogPotvrd = null;
     vyberRok = null;
-    if (N) N.zapomenVyber();
   }
 
   /* =================================================================
@@ -291,9 +290,9 @@
     vykresliDnesek(jeAktualni && !prazdno);
     vykresliTyden(jeAktualni && !prazdno);
     vykresliRychle();
-    vykresliPripominkuImportu();
     vykresliObchody(vMesici);
     vykresliPredplatne();
+    $('karta-zamek').hidden = !global.FZamek.podporovano() || global.FZamek.jeZapnut() || !!s.nastaveni.zamekNabidnut;
 
     // kategorie
     var kategorie = D.podleKategorii(vMesici, 'vydaj');
@@ -480,21 +479,6 @@
     }).join('');
   }
 
-  var DEN_MS = 86400000;
-
-  function vykresliPripominkuImportu() {
-    var n = D.stav().nastaveni;
-    var el = $('karta-import');
-    if (!n.posledniImport) { el.hidden = true; return; }
-    var dni = Math.floor((D.zISO(D.dnesISO()) - D.zISO(n.posledniImport)) / DEN_MS);
-    var strop = n.posledniPosta ? 40 : 7;   // z e-mailu to chodí měsíčně samo
-    el.hidden = dni < strop;
-    if (dni >= strop) {
-      $('import-pripominka').innerHTML = 'Od posledního výpisu z banky uběhlo <b>' + dni + ' ' +
-        tvarDni(dni) + '</b>.';
-    }
-  }
-
   /** Pondělí tohoto týdne (týden u nás začíná pondělkem). */
   function pondeliTydne() {
     var d = new Date();
@@ -570,7 +554,7 @@
       pod = D.ucet(t.ucet).nazev;
       barvaIkony = G.barva(k.barva);
     }
-    // z výpisu: nahoře obchod, dole kategorie – čte se to líp než „NAKUP LIDL…“ v šedém řádku
+    // z e-mailu: nahoře obchod, dole kategorie – čte se to líp než „NAKUP LIDL…“ v šedém řádku
     if (t.imp && t.pozn && t.typ !== 'prevod') { pod = nazev + ' · ' + pod; nazev = D.hezkyNazev(t.pozn); pismena = inicialy(nazev); }
     else if (t.pozn) pod = t.pozn + ' · ' + pod;
     return '<button class="polozka" data-transakce="' + esc(t.id) + '">' +
@@ -822,11 +806,9 @@
     });
     $('pole-mena').value = mena();
 
-    // výpis z banky
+    // naučené obchody
     var pocetPravidel = Object.keys(s.pravidla || {}).length;
-    var z = s.nastaveni.posledniImport;
     $('stav-pravidel').innerHTML =
-      (z ? 'Poslední výpis načten: <b>' + esc(D.popisDne(z).split(' · ')[0]) + '</b><br>' : '') +
       (pocetPravidel ? 'Naučeno obchodů: <b>' + pocetPravidel + '</b> · ' +
         '<button class="odkaz" id="tl-zapomen-pravidla" style="padding:0;font-size:12px">zapomenout</button>' : '');
 
@@ -1243,7 +1225,7 @@
     if (zaznam.id) {
       idZaznamu = zaznam.id;
       var puvodni = D.najdi(D.stav().transakce, zaznam.id);
-      // oprava kategorie u pohybu z výpisu = appka se to naučí na příště
+      // oprava kategorie u pohybu z e-mailu = appka se to naučí na příště
       if (puvodni && puvodni.klic && data.kat && puvodni.kat !== data.kat && typ !== 'prevod') {
         D.stav().pravidla[puvodni.klic] = data.kat;
       }
@@ -1724,7 +1706,8 @@
 
     if (!Z.jeZapnut()) {
       html = '<p class="napoveda napoveda-nahore">Zámek je vypnutý – data leží v telefonu ' +
-        'nezašifrovaná. Po zapnutí se zamknou PINem.</p>' +
+        'nezašifrovaná a otevře je každý, kdo drží odemčený telefon. Po zapnutí se zamknou PINem, ' +
+        'otiskem nebo obličejem.</p>' +
         '<button class="tl tl-hlavni tl-siroke" style="margin-top:0" id="tl-zapni-zamek">Zapnout zámek</button>';
       $('stav-zamku').innerHTML = html;
       return;
@@ -1779,6 +1762,7 @@
           hlaska('Nový PIN musí mít aspoň ' + Z.DELKA_MIN + ' číslice.'); return false;
         }
         if (novy !== novy2) { hlaska('Nové PINy se neshodují.'); return false; }
+        if (Z.jeSlaby(novy)) { hlaska('Tenhle PIN by šel snadno uhodnout.'); return false; }
         Z.zmenPin(stary, novy).then(function () {
           hlaska('PIN změněn.');
         }).catch(function () {
@@ -1816,14 +1800,18 @@
       dialog({
         titulek: 'Vypnout zámek?',
         telo: '<p>Data se uloží <b>nezašifrovaná</b> a aplikace se přestane ptát na PIN. ' +
-          'Kdokoli, kdo se dostane k telefonu, uvidí vaše finance.</p>',
-        ano: 'Vypnout', nebezpeci: true,
+          'Kdokoli, kdo se dostane k telefonu, uvidí vaše finance.</p>' +
+          '<label>Pro potvrzení zadejte PIN</label><input class="pole" id="d-pin" type="password" inputmode="numeric" maxlength="' + Z.DELKA_MAX + '">',
+        ano: 'Vypnout', nebezpeci: true, zamer: true,
         potvrd: function () {
-          Z.vypniZamek().then(function () {
-            vykresliNastaveni();
-            hlaska('Zámek vypnutý.');
-          });
-          return true;
+          Z.overPin($('d-pin').value).then(function () {
+            return Z.vypniZamek().then(function () {
+              zavriDialog();
+              vykresliNastaveni();
+              hlaska('Zámek vypnutý.');
+            });
+          }, function () { hlaska('PIN nesedí, zámek zůstává.'); });
+          return false;      // okno se zavře, až když PIN sedí
         }
       });
     }
@@ -1899,12 +1887,12 @@
       vykresliSouhrnPodrobnosti(); vykresliKontext();
     });
 
-    // start, připomínka a tlačítka „Načíst výpis“
+    // tlačítka na úvodní kartě a v hlavičce Přehledu
     document.addEventListener('click', function (e) {
       var a = e.target.closest ? e.target.closest('[data-akce]') : null;
       if (!a) return;
       var co = a.getAttribute('data-akce');
-      if (co === 'import') N.otevriImport();
+      if (co === 'zaloha') $('pole-soubor').click();
       else if (co === 'pridat') { zaloz('vydaj'); otevriZaznam(); }
       else if (co === 'limit') dialogLimitu();
     });
@@ -2289,7 +2277,7 @@
       if (e.target.id !== 'tl-zapomen-pravidla') return;
       dialog({
         titulek: 'Zapomenout naučené obchody?',
-        telo: '<p>Zapsané záznamy zůstanou. Jen příští výpis se bude třídit znovu podle vestavěného slovníku.</p>',
+        telo: '<p>Zapsané záznamy zůstanou. Jen se u dalších plateb z e-mailu nepoužijí vaše dřívější opravy.</p>',
         ano: 'Zapomenout', nebezpeci: true,
         potvrd: function () { D.stav().pravidla = {}; D.ulozHned(); hlaska('Zapomenuto.'); return true; }
       });
@@ -2314,6 +2302,11 @@
       vykresliNastaveni();
     });
     // zabezpečení
+    naSlys($('tl-zamek-ano'), 'click', function () { global.FZamek.zapniZamek(); });
+    naSlys($('tl-zamek-ne'), 'click', function () {
+      D.stav().nastaveni.zamekNabidnut = true; D.ulozHned(); vykresli();
+      hlaska('Zámek najdete ve Víc.');
+    });
     naSlys($('stav-zamku'), 'click', function (e) {
       var b = e.target.closest('[data-zamek]');
       if (b) { obsluhaZabezpeceni(b.getAttribute('data-zamek')); return; }
@@ -2385,7 +2378,6 @@
       if (e.key !== 'Escape') return;
       if (!$('prekryv-fotka').hidden) schovejFotku();
       else if (!$('prekryv-dialog').hidden) zavriDialog();
-      else if (!$('prekryv-import').hidden) N.zavriImport();
       else if (!$('prekryv-posta').hidden) N.zavriPostu();
       else if (!$('prekryv-sablony').hidden) $('prekryv-sablony').hidden = true;
       else if (!$('prekryv-zaznam').hidden) zavriZaznam();
@@ -2480,7 +2472,21 @@
       hlaska('Úložiště telefonu je plné, data se neuložila.');
     },
     // volá zámek po každém dalším odemčení
-    poOdemceni: function () { spustAplikaci(); }
+    poOdemceni: function () { spustAplikaci(); },
+    // hned po nastavení PINu nabídne pohodlnější odemykání, když ho telefon umí
+    poZapnuti: function () {
+      hlaska('Zámek je zapnutý.');
+      if (!global.FZamek.biometrikaMozna() || !global.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return;
+      global.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (umi) {
+        if (!umi || global.FZamek.jeZamceno()) return;
+        dialog({
+          titulek: 'Odemykat otiskem nebo obličejem?',
+          telo: '<p>Nebudete muset pokaždé psát PIN. Ten zůstane jako záloha.</p>',
+          ano: 'Zapnout', ne: 'Jen PIN',
+          potvrd: function () { obsluhaZabezpeceni('bio'); return true; }
+        });
+      }).catch(function () { /* zůstává PIN */ });
+    }
   };
 
   var zapojeno = false;
@@ -2508,8 +2514,7 @@
   }
 
   /**
-   * Zkratky z ikony na ploše (?akce=vydaj / prijem / import), sdílený výpis
-   * (?akce=sdileni) a volba „po otevření rovnou zapisovat“.
+   * Zkratky z ikony na ploše (?akce=vydaj / prijem) a volba „po otevření rovnou zapisovat“.
    */
   function provedAkciZAdresy() {
     if (global.FPosta.jeDavka(location.hash)) { N.vezmiDavkuZAdresy(); return; }
@@ -2519,8 +2524,6 @@
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* nevadí */ }
     }
     if (akce === 'vydaj' || akce === 'prijem') { zaloz(akce); otevriZaznam(); return; }
-    if (akce === 'import') { N.otevriImport(); return; }
-    if (akce === 'sdileni') { N.nactiSdilenyVypis(); return; }
     if (D.stav().nastaveni.rovnouZapis && D.stav().transakce.length) { zaloz('vydaj'); otevriZaznam(); }
   }
 

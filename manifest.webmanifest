@@ -60,42 +60,6 @@
           "type": "image/png"
         }
       ]
-    },
-    {
-      "name": "Načíst výpis z banky",
-      "short_name": "Výpis",
-      "url": "./?akce=import",
-      "icons": [
-        {
-          "src": "ikony/appka-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
     }
-  ],
-  "share_target": {
-    "action": "./?akce=sdileni",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "files": [
-        {
-          "name": "vypis",
-          "accept": [
-            "text/csv",
-            ".csv",
-            "text/plain",
-            ".txt",
-            ".gpc",
-            ".abo",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".xlsx",
-            "application/vnd.ms-excel",
-            "application/octet-stream"
-          ]
-        }
-      ]
-    }
-  }
+  ]
 }

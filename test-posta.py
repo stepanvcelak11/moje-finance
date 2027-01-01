@@ -234,14 +234,11 @@ with sync_playwright() as p:
     page.click("#posta-zapsat"); page.wait_for_timeout(300)
     t = page.evaluate("FData.stav().transakce.filter(function(t){return t.imp2==='mail:z1'})[0]")
     kontrola("prijem oznaceny jako presun", bool(t) and t["typ"] == "prevod" and t["ucet"] == "u-b" and t["ucetDo"] == "u-karta", t)
-    # druha strana prijde z vypisu z banky
-    csv = "Datum;Částka;Měna;Název protiúčtu\n15.09.2026;-1234,00;CZK;Já\n16.09.2026;-50,00;CZK;Lidl\n"
-    page.click(".nav-tl[data-jdi='ucty']"); page.click("#pohled-ucty [data-akce='import']"); page.wait_for_timeout(300)
-    page.click("[data-impucet='u-b']")
-    page.set_input_files("#pole-vypis", {"name": "b.csv", "mimeType": "text/csv", "buffer": csv.encode()}); page.wait_for_timeout(700)
-    kontrola("druha strana presunu uz se nenabizi", "Zapsat 1 " in txt("#import-zapsat"), txt("#import-zapsat"))
-    page.click("#import-telo [data-impkat]"); page.wait_for_timeout(200)
-    kontrola("presun jde vybrat i ve vypisu", "Přesun na můj účet: Běžný účet" in page.inner_text("body"))
+    # druha strana prijde mailem z druhe banky
+    otevri(odkaz({"v": 1, "p": [{"id": "z2", "d": "2026-09-15", "c": -1234, "n": "Já", "k": "k-jine", "u": "creditas"},
+                                {"id": "z3", "d": "2026-09-16", "c": -50, "n": "Lidl", "k": "k-potraviny", "u": "creditas"}]}))
+    page.select_option("[data-postaucet='creditas']", "u-b"); page.wait_for_timeout(200)
+    kontrola("druha strana presunu uz se nenabizi", "Zapsat 1 " in txt("#posta-zapsat"), txt("#posta-zapsat"))
 
     # ---------- se zapnutym PINem pocka odkaz na odemceni ----------
     def pin(c):

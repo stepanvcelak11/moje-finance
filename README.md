@@ -9,6 +9,13 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 6.1 – bez výpisů z banky, pořádný zámek**
+- načítání výpisů (CSV, Excel, GPC) je pryč; platby se zapisují ručně nebo přijdou z e-mailu
+- zámek nabídne Přehled sám, ve *Víc* je nahoře; po nastavení PINu nabídne otisk nebo obličej
+- snadno uhodnutelné PINy (1234, 0000, 1212…) nevezme, po 5 chybách čeká a čekání přežije i zavření appky
+- na pozadí zakryje částky, vypnutí zámku chce PIN
+- zapomenutý PIN: data se dají smazat a načíst ze zálohy
+
 **Verze 6.0 – nový vzhled a ikona**
 - lesní zelená, limetka a bílá, vlastní písmo Figtree (licence OFL, `pismo/`), tmavý i světlý režim
 - appka vyplní obrazovku až dolů i na telefonech, které appce z plochy hlásí menší výšku
@@ -57,36 +64,18 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 - **Minulý týden v kostce** (pondělí–středa): kolik odešlo, proti obvyklému týdnu, kam nejvíc
 - **Víc → Aby se na to nezapomínalo**: měsíční limit, **večerní připomínka do kalendáře** (soubor .ics
   s denním opakováním a odkazem rovnou do zápisu), volba **po otevření rovnou zapisovat**
-- **zkratky na ikoně** (podržet prst na ploše): Zapsat výdaj, Zapsat příjem, Načíst výpis
-- **Sdílet → Moje finance**: výpis z banky jde do appky poslat rovnou ze Stažených souborů (Android, nainstalovaná appka)
+- **zkratky na ikoně** (podržet prst na ploše): Zapsat výdaj, Zapsat příjem
 - nový vzhled: noční modř, klidnější karty, čísla, která jsou dobrá, svítí zeleně
 
-**Výpis z banky (verze 2.0) – aby se nemuselo zapisovat všechno ručně**
-- v internetovém bankovnictví stáhnete pohyby jako **CSV** (nebo GPC/ABO) a appka je načte
-- bere **CSV, Excel (.xlsx) a GPC**; sloupce pozná sama podle hlavičky. Vyzkoušeno na napodobeninách
-  exportů Fio, Česká spořitelna (CSV i Excel), KB, ČSOB, Raiffeisen, Air Bank, mBank, Moneta, UniCredit,
-  Partners/Creditas, Revolut, N26 a Wise – viz `ukazky-vypisu/`. Na skutečných souborech z bank
-  zatím ověřeno není; kdyby sloupce nesedly, dají se přehodit ručně
-- u výběru banky appka ukáže, kde v bankovnictví export obvykle je
-- **bezpečnost**: soubor se čte jen v telefonu (JavaScript v prohlížeči), nikam se neodesílá –
-  appka nemá žádný server. Stažený soubor z Downloads/Souborů pak klidně smažte
-- **kategorie doplní sama**: vestavěný slovník obchodů (Lidl, Albert, Shell, Wolt, Netflix,
-  ČEZ, dm…) + to, co jste jednou opravili – appka si to pamatuje na příští výpis
-- výběr z bankomatu zapíše jako převod do Hotovosti
-- stejný výpis jde načíst znovu, co už v appce je, se podruhé nezapíše; co jste možná
-  zapsali ručně, nabídne jen k potvrzení
-- po zápisu se zeptá, jestli sedí zůstatek s bankou, a srovná ho
-- po týdnu bez výpisu připomene načtení nového
-
 **Zámek (dobrovolný)**
-- od verze 2.0 se **při prvním spuštění nevynucuje** – zapíná se ve *Víc → Zabezpečení*
+- **nevynucuje se** – nabídne ho Přehled, zapíná se i ve *Víc → Zabezpečení*
 - **PIN**, volitelně otisk prstu nebo obličej
 - data v telefonu jsou **zašifrovaná** (AES‑GCM, klíč z PINu přes PBKDF2) – bez PINu se z prohlížeče nedá nic přečíst
 - zamyká se samo, když je aplikace chvíli na pozadí (nastavitelné)
 - ⚠ zapomenutý PIN nejde obnovit, proto si držte zálohu
 
 **Přehled (hlavní obrazovka)**
-- prázdná appka nabídne dvě cesty: načíst výpis, nebo zapsat ručně
+- prázdná appka nabídne dvě cesty: zapsat první útratu, nebo načíst zálohu
 - jedna hlavní karta: **kolik je utraceno tento měsíc**, prstenec (kolik procent příjmů),
   kolik zbývá a kolik to je na den; pod tím **dnes / tento týden / na účtech**
 - **Rychle zapsat** – nejčastější ruční zápisy jako tlačítka, jedno klepnutí zapíše
@@ -218,11 +207,11 @@ Soubory:
 | `css/styl.css` | vzhled, barvy (světlé i tmavé téma) |
 | `js/data.js` | uložení dat a všechny výpočty (zůstatky, souhrny, rozpočty, export) |
 | `js/grafy.js` | grafy z HTML a SVG prvků, bez knihovny |
-| `js/import.js` | rozbor výpisu z banky (CSV, GPC), slovník obchodů, otisky proti dvojímu načtení |
+| `js/obchody.js` | pozná stejný obchod i s jinou pobočkou |
 | `js/rozbory.js` | hlídač, výhled do výplaty, štítky, dluhy – výpočty |
 | `js/prehledy.js` | karty na Přehledu, záloha, štítky a dluhy – obrazovky |
 | `js/plany.js` | obrazovky Plány a Investice |
-| `js/nacitani.js` | načítání výpisů a plateb z e-mailu, přesuny mezi účty |
+| `js/nacitani.js` | platby z e-mailu, přesuny mezi účty |
 | `js/posta.js` | rozbalení a kontrola dávky plateb z e-mailu |
 | `nastroje/` | postup čtení pošty a výroba odkazu s platbami |
 | `js/ikony.js` | vektorové ikony (sada Lucide, licence ISC – viz `LICENCE-IKONY.txt`) |
@@ -231,12 +220,10 @@ Soubory:
 | `sw.js` | offline vrstva |
 | `ikony/` | ikony aplikace |
 | `test-proklikani.py` | automatický proklik aplikace v prohlížeči (Playwright) |
-| `test-import.py` | proklik načtení výpisu z banky (85 kontrol, 16 formátů) |
 | `test-posta.py` | platby z e-mailu a výpočty pro srovnání |
 | `test-prehledy.py` | shrnutí, výhled, hlídač, záloha, štítky, dluhy |
 | `test-plany.py` | plány a investice |
 | `test_hodiny.py` | pevné datum pro testy (jiné přes `DATUM=2027-01-01`) |
-| `ukazky-vypisu/` | napodobeniny výpisů z bank pro test (`vyrob.py` je vyrobí znovu) |
 
 ⚠ **Po každé úpravě zvedněte `VERZE` v `sw.js`** (`moje-finance-v1` → `v2` → …),
 jinak telefon podrží starou verzi z mezipaměti a změny se neprojeví.
@@ -259,7 +246,6 @@ Po vlastních úpravách si totéž pustíte znovu:
 
 ```
 python test-proklikani.py
-python test-import.py
 python test-posta.py
 python test-plany.py
 python test-prehledy.py

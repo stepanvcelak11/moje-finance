@@ -163,26 +163,19 @@ with sync_playwright() as p:
     kontrola("bez zisku a ztraty", "Zisk" not in t and "Ztráta" not in t and "100 000 Kč" in t, t)
     # vcerejsi zadani, dnesni pohyby
     ev("FData.investice().forEach(function(u){u.od='2026-08-31';u.hodnoty[0].d='2026-08-31'}), FData.ulozHned()")
-    def vypis(radky):
-        csv = "Datum;Částka;Měna;Název protiúčtu\n" + "".join("%s;%s;CZK;%s\n" % r for r in radky)
-        page.click(".nav-tl[data-jdi='ucty']"); cast("ucty")
-        page.click("#pohled-ucty [data-akce='import']"); page.wait_for_timeout(300)
-        page.click("[data-impucet='u-karta']")
-        page.set_input_files("#pole-vypis", {"name": "a.csv", "mimeType": "text/csv", "buffer": csv.encode()}); page.wait_for_timeout(700)
-    def zapis():
-        page.click("#import-zapsat"); page.wait_for_timeout(400); page.click("#dialog-ne"); page.wait_for_timeout(200)
-    vypis([("01.09.2026", "-3000,00", "XTB S.A."), ("02.09.2026", "-2000,00", "Lynx Broker"), ("03.09.2026", "1000,00", "XTB S.A."), ("04.09.2026", "-300,00", "Lidl")])
-    t = txt("#import-telo")
-    kontrola("XTB poznano podle nazvu", "Přesun → XTB" in t and "Přesun z: XTB" in t, t)
-    i = page.evaluate("[].filter.call(document.querySelectorAll('#import-telo .imp-radek'), function(r){return /Lynx/i.test(r.textContent)})[0].querySelector('[data-impkat]').getAttribute('data-impkat')")
-    page.click("#import-telo [data-impkat='%s']" % i); page.wait_for_timeout(200)
-    page.click("[data-impvyber='__ucet:%s']" % ev("FData.investice()[0].id")); page.wait_for_timeout(200)
+    def maily(radky):
+        d = {"v": 1, "p": [{"id": i, "d": dat, "c": c, "n": n, "k": "k-jine" if c < 0 else "p-jine", "u": "rb"} for i, dat, c, n in radky]}
+        page.evaluate("h => { location.hash = h; }", "#davka=j." + base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("="))
+        page.wait_for_timeout(500)
+    def zapis(): page.click("#posta-zapsat"); page.wait_for_timeout(400)
+    maily([("m1", "2026-09-01", -3000, "XTB S.A."), ("m2", "2026-09-02", -2000, "Lynx Broker"), ("m3", "2026-09-03", 1000, "XTB S.A."), ("m4", "2026-09-04", -300, "Lidl")])
+    i = page.evaluate("[].filter.call(document.querySelectorAll('#posta-telo .imp-radek'), function(r){return /Lynx/i.test(r.textContent)})[0].querySelector('[data-postakat]').getAttribute('data-postakat')")
+    page.select_option("#posta-telo [data-postakat='%s']" % i, "__ucet:" + ev("FData.investice()[0].id")); page.wait_for_timeout(200)
     zapis()
     def hod(): return ev("FData.investice().map(function(u){return FData.zustatekUctu(u.id)})")
     kontrola("castky upraveny podle uctu", hod() == [82000, 22000], hod())
     kontrola("vydaj je jen Lidl", ev("FData.souhrn(FData.vMesici(2026,8)).vydaje") == 300)
-    vypis([("15.09.2026", "-2500,00", "Lynx Broker")])
-    kontrola("podruhe uz to vi samo", "Přesun → Akcie" in txt("#import-telo"), txt("#import-telo"))
+    maily([("m5", "2026-09-15", -2500, "Lynx Broker")])
     zapis()
     kontrola("dalsi vklad pricten", hod() == [84500, 22000], hod())
     d = {"v": 1, "p": [{"id": "l1", "d": "2026-09-18", "c": -500, "n": "Lynx Broker", "k": "k-jine", "u": "rb"}]}

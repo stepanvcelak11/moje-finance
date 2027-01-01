@@ -64,7 +64,7 @@ with sync_playwright() as p:
     page.goto(ADR); page.wait_for_timeout(500)
     # cerven az zari; dnes je 20. 9. 2026
     ev("""(function(){
-      var i=0; function t(d,c,typ,kat,p){ FData.pridejTransakci({id:'x'+(++i),datum:d,castka:c,typ:typ,kat:kat,ucet:'u-karta',ucetDo:null,pozn:p,imp:'i'+i,klic:FImport.klic({nazev:p})}); }
+      var i=0; function t(d,c,typ,kat,p){ FData.pridejTransakci({id:'x'+(++i),datum:d,castka:c,typ:typ,kat:kat,ucet:'u-karta',ucetDo:null,pozn:p,imp:'i'+i,klic:FObchody.klic({nazev:p})}); }
       ['06','07','08'].forEach(function(m){
         t('2026-'+m+'-25',40000,'prijem','p-vyplata','Firma');
         t('2026-'+m+'-22',12000,'vydaj','k-bydleni','Nájem Novák');
@@ -187,6 +187,64 @@ with sync_playwright() as p:
     kontrola("zari v kostce", "Září v kostce" in txt("#karta-shrnuti") and "900 Kč" in txt("#karta-shrnuti"))
     page.click("#tl-shrnuti-pryc"); page.reload(); page.wait_for_timeout(400)
     kontrola("skryte shrnuti se nevrati", page.is_hidden("#karta-shrnuti"))
+    b.close()
+
+    # ---------- zamek: nabidka, slaby PIN, pokusy, zapomenuty PIN ----------
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, locale="cs-CZ")
+    page = ctx.new_page(); page.on("pageerror", lambda e: chyby.append("pageerror: " + str(e)))
+    page.goto(ADR); page.wait_for_timeout(400)
+    def pin(c, ok=False):
+        for z in c: page.click("#klavesnice [data-kl='%s']" % z)
+        if ok: page.click("#klavesnice [data-kl='ok']")
+        page.wait_for_timeout(250)
+    kontrola("nikde neni vypis z banky", "ýpis" not in ev("document.body.textContent") and page.query_selector("[data-akce='import']") is None)
+    kontrola("prehled nabizi zamek", page.is_visible("#karta-zamek"))
+    page.click("#karta-start [data-akce='pridat']"); page.wait_for_timeout(200)
+    kontrola("uvodni karta otevre zapis", page.is_visible("#prekryv-zaznam")); page.click("#zaznam-zrusit")
+    with page.expect_file_chooser(): page.click("#karta-start [data-akce='zaloha']")
+    ev("FData.pridejTransakci({datum:FData.dnesISO(),castka:900,typ:'vydaj',kat:'k-jine',ucet:'u-karta',ucetDo:null,pozn:'Tajne'}), FData.ulozHned()")
+    page.click("#tl-zamek-ano"); page.wait_for_timeout(200)
+    page.click("#zamek-zrusit"); page.wait_for_timeout(200)
+    kontrola("nastaveni PINu jde zrusit", page.is_visible("#pohled-prehled") and not ev("FZamek.jeZapnut()"))
+    page.click("#tl-zamek-ano"); page.wait_for_timeout(200)
+    for slaby in ("1234", "0000", "1212", "9876"):
+        pin(slaby, True)
+        kontrola("slaby PIN %s odmitnut" % slaby, "uhodnout" in txt("#zamek-chyba") and "Zvolte" in txt("#zamek-popis"))
+    pin("2580", True); pin("2580", True)
+    page.wait_for_selector("#zamek", state="hidden", timeout=20000); page.wait_for_timeout(300)
+    kontrola("po zapnuti nabidka zmizi", page.is_hidden("#karta-zamek"))
+    kontrola("v telefonu nic citelneho", "Tajne" not in ev("JSON.stringify(localStorage)"))
+    ev("Object.defineProperty(document,'hidden',{value:true,configurable:true}), document.dispatchEvent(new Event('visibilitychange'))")
+    kontrola("na pozadi jsou castky zakryte", ev("document.body.classList.contains('soukromi')"))
+    ev("Object.defineProperty(document,'hidden',{value:false,configurable:true}), document.dispatchEvent(new Event('visibilitychange'))")
+    kontrola("po navratu odkryto", not ev("document.body.classList.contains('soukromi')"))
+    page.reload(); page.wait_for_timeout(400)
+    for i in range(5):
+        pin("1111"); page.wait_for_function("document.querySelectorAll('.tecka-pin.plna').length===0 && /Zadejte/.test(document.getElementById('zamek-popis').textContent)", timeout=15000)
+    page.reload(); page.wait_for_timeout(400); pin("2")
+    kontrola("cekani po 5 pokusech prezije restart", "Počkejte" in txt("#zamek-chyba"), txt("#zamek-chyba"))
+    ev("localStorage.setItem('moje-finance-pokusy', JSON.stringify({n:5,kdy:0}))"); page.reload(); page.wait_for_timeout(400)
+    pin("2580"); page.wait_for_selector("#zamek", state="hidden", timeout=20000)
+    kontrola("spravny PIN pokusy vynuluje", ev("localStorage.getItem('moje-finance-pokusy')") is None)
+    page.reload(); page.wait_for_timeout(400)
+    page.click("#zamek-zapomenuty"); page.click("#zamek-smazat"); page.wait_for_timeout(200)
+    kontrola("smazani chce potvrdit", "Opravdu" in txt("#zamek-smazat") and ev("!!localStorage.getItem('moje-finance-trezor-v1')"))
+    snimek("zamek.png")
+    page.click("#zamek-smazat"); page.wait_for_timeout(1200)
+    kontrola("po smazani cista appka", page.is_visible("#karta-start") and page.is_hidden("#zamek"))
+
+    # ---------- obchody a pravidelne platby na Prehledu ----------
+    ev("""(function(){var d=new Date();[2,1,0].forEach(function(n){var x=new Date(d.getFullYear(),d.getMonth()-n,1,12);
+      FData.pridejTransakci({datum:FData.naISO(x),castka:299,typ:'vydaj',kat:'k-zabava',ucet:'u-karta',ucetDo:null,pozn:'HBO MAX',klic:'hbo max'});
+      for(var i=0;i<4;i++) FData.pridejTransakci({datum:FData.naISO(x),castka:200+i*37,typ:'vydaj',kat:'k-potraviny',ucet:'u-karta',ucetDo:null,pozn:'LIDL PRAHA 4'});});
+      FData.pridejTransakci({datum:FData.dnesISO(),castka:150,typ:'vydaj',kat:'k-potraviny',ucet:'u-karta',ucetDo:null,pozn:'ALBERT'});
+      FData.stav().nastaveni.karty={'karta-obchody':true,'karta-predplatne':true}; FData.ulozHned()})()""")
+    page.reload(); page.wait_for_timeout(500)
+    kontrola("pravidelne platby poznany", "Hbo Max" in txt("#seznam-predplatneho") and "Lidl" not in txt("#seznam-predplatneho"), txt("#seznam-predplatneho"))
+    page.click("#seznam-obchodu .obchod-radek"); page.wait_for_timeout(300)
+    kontrola("proklik z obchodu do historie", page.is_visible("#pohled-historie") and page.input_value("#hledani") != "")
+
     b.close()
 
 srv.shutdown()

@@ -499,7 +499,7 @@
 
     var mapa = {};
     stav.transakce.forEach(function (t) {
-      // z výpisu a pravidelné platby se zapisují samy, šablony jsou pro ruční zápis
+      // z e-mailu a pravidelné platby se zapisují samy, šablony jsou pro ruční zápis
       if (t.typ === 'prevod' || t.datum < od || t.imp || t.zdroj) return;
       var k = t.typ + '|' + t.kat + '|' + t.ucet;
       if (!mapa[k]) mapa[k] = { typ: t.typ, kat: t.kat, ucet: t.ucet, pocet: 0, castky: [], pozn: {} };
@@ -555,11 +555,11 @@
 
   /* ---------- obchody, pravidelné platby, srovnání ---------- */
 
-  /** Klíč obchodu: z výpisu uložený, u ručního zápisu z poznámky. */
+  /** Klíč obchodu: z e-mailu uložený, u ručního zápisu z poznámky. */
   function klicObchodu(t) {
     if (t.klic) return t.klic;
-    if (!t.pozn || !global.FImport) return '';
-    return global.FImport.klic({ nazev: t.pozn });
+    if (!t.pozn || !global.FObchody) return '';
+    return global.FObchody.klic({ nazev: t.pozn });
   }
 
   /** „LIDL DEKUJE ZA NAKUP, Praha“ → „Lidl Dekuje Za Nakup“ – čitelnější jméno obchodu. */
@@ -968,6 +968,13 @@
       });
     }
     return stav.transakce.length;
+  }
+
+  /** Zapomenutý PIN: zahodí zašifrovaná data i účtenky, které už nikdo neotevře. */
+  function smazZamcene() {
+    return operace('readwrite', function (sklad) { return sklad.clear(); })
+      .catch(function () { /* žádné účtenky */ })
+      .then(function () { smazTrezor(); smaz(KLIC); });
   }
 
   function vymazVse() {
@@ -1484,6 +1491,7 @@
     doJson: doJson,
     doCsv: doCsv,
     nactiZalohu: nactiZalohu,
+    smazZamcene: smazZamcene,
     vymazVse: vymazVse
   };
 
