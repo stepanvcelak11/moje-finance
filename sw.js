@@ -5,7 +5,7 @@
    jinak telefon podrží starou verzi z mezipaměti.
    --------------------------------------------------------------- */
 
-var VERZE = 'moje-finance-v9';
+var VERZE = 'moje-finance-v10';
 var SDILENI = 'moje-finance-sdileni';   // výpis poslaný přes „Sdílet“
 
 var SOUBORY = [
@@ -16,6 +16,7 @@ var SOUBORY = [
   './js/ikony.js',
   './js/grafy.js',
   './js/import.js',
+  './js/plany.js',
   './js/posta.js',
   './js/zamek.js',
   './js/app.js',

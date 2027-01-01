@@ -69,7 +69,7 @@
       pohyby.push({
         datum: x.d, typ: x.na ? 'prevod' : (c < 0 ? 'vydaj' : 'prijem'), suma: suma,
         popis: retezec(x.n, 80) || 'Platba', kat: retezec(x.k, 40),
-        ucet: retezec(x.u, 30) || 'banka', na: retezec(x.na, 30) || null,
+        ucet: retezec(x.u, 30) || 'banka', na: retezec(x.na, 40) || null,
         jiste: !!x.j, polozky: polozky, otisk: 'mail:' + id
       });
     });

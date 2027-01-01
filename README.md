@@ -9,6 +9,13 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 4.1 – plány a investice** (*Účty → Plány / Investice*)
+- **Plány**: cíl, termín a kolik je našetřeno (ručně, nebo podle zůstatku účtu). Appka spočítá, kolik měsíčně odkládat,
+  a porovná to s tím, co vám obvykle měsíčně zbude. Umí předvyplnit rezervu na 3 měsíce výdajů
+- **Investice**: vklad je přesun peněz, ne výdaj. Vložené peníze appka sleduje sama, aktuální hodnotu opíšete
+  od brokera (živé kurzy appka nestahuje, nemá server). Ukáže zisk, rozložení a vývoj
+- **Co z toho může být**: výpočet, kolik naroste z pravidelného vkladu při zvoleném výnosu; je to výpočet, ne předpověď
+
 **Verze 4.0 – platby z e-mailu a srovnání měsíců a let**
 - **Platby z e-mailu**: banky posílají oznámení na e-mail, Claude je jednou za měsíc přečte, roztřídí a pošle odkaz.
   Appka platby ukáže, nejisté nahoře, a zapíše je jedním tlačítkem. Nákup z Alzy a podobných obchodů rozepíše
@@ -196,6 +203,7 @@ Soubory:
 | `js/data.js` | uložení dat a všechny výpočty (zůstatky, souhrny, rozpočty, export) |
 | `js/grafy.js` | grafy z HTML a SVG prvků, bez knihovny |
 | `js/import.js` | rozbor výpisu z banky (CSV, GPC), slovník obchodů, otisky proti dvojímu načtení |
+| `js/plany.js` | obrazovky Plány a Investice |
 | `js/posta.js` | rozbalení a kontrola dávky plateb z e-mailu |
 | `nastroje/` | postup čtení pošty a výroba odkazu s platbami |
 | `js/ikony.js` | vektorové ikony (sada Lucide, licence ISC – viz `LICENCE-IKONY.txt`) |
@@ -206,6 +214,7 @@ Soubory:
 | `test-proklikani.py` | automatický proklik aplikace v prohlížeči (Playwright) |
 | `test-import.py` | proklik načtení výpisu z banky (85 kontrol, 16 formátů) |
 | `test-posta.py` | platby z e-mailu a výpočty pro srovnání |
+| `test-plany.py` | plány a investice |
 | `test_hodiny.py` | pevné datum pro testy (jiné přes `DATUM=2027-01-01`) |
 | `ukazky-vypisu/` | napodobeniny výpisů z bank pro test (`vyrob.py` je vyrobí znovu) |
 
@@ -232,6 +241,7 @@ Po vlastních úpravách si totéž pustíte znovu:
 python test-proklikani.py
 python test-import.py
 python test-posta.py
+python test-plany.py
 ```
 
 (potřebuje `pip install playwright` a `playwright install chromium`; na konci vypíše `POTIZE: 0`).

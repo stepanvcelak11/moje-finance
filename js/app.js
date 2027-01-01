@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '4.0';
+  var VERZE = '4.1';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -188,6 +188,7 @@
      ================================================================= */
 
   function vykresliPrehled() {
+    global.FPlany.vykresliKartu();
     vykresliPresuny();
     var s = D.stav();
     var vMesici = D.vMesici(rok, mesic);
@@ -658,7 +659,10 @@
   function vykresliUcty() {
     var s = D.stav();
     $('ucty-celkem').textContent = kc(D.celkovyZustatek());
-    $('seznam-uctu').innerHTML = s.ucty.map(function (u) {
+    $('ucty-majetek').textContent = D.investice().length
+      ? 'I s investicemi ' + kc(Math.round(D.celkovyZustatek() + D.souhrnInvestic().hodnota)) : '';
+    global.FPlany.vykresli();
+    $('seznam-uctu').innerHTML = D.bezneUcty().map(function (u) {
       var z = D.zustatekUctu(u.id);
       var pocet = s.transakce.filter(function (t) { return t.ucet === u.id || t.ucetDo === u.id; }).length;
       return '<button class="ucet-karta" data-ucet="' + esc(u.id) + '">' +
@@ -711,7 +715,7 @@
     var tlSmaz = $('d-smaz');
     if (tlSmaz) naSlys(tlSmaz, 'click', function () {
       var s = D.stav();
-      if (s.ucty.length <= 1) { hlaska('Musí zůstat aspoň jeden účet.'); return; }
+      if (D.bezneUcty().length <= 1) { hlaska('Musí zůstat aspoň jeden účet.'); return; }
       var pocet = s.transakce.filter(function (t) { return t.ucet === id || t.ucetDo === id; }).length;
       zavriDialog();
       dialog({
@@ -878,7 +882,7 @@
       return '<option value="' + esc(k.id) + '">' + esc(k.nazev) +
         (k.typ === 'prijem' ? ' (příjem)' : '') + '</option>';
     }).join('');
-    var moznostiUctu = s.ucty.map(function (u) {
+    var moznostiUctu = D.bezneUcty().map(function (u) {
       return '<option value="' + esc(u.id) + '">' + esc(u.nazev) + '</option>';
     }).join('');
     dialog({
@@ -918,7 +922,7 @@
   function zaloz(typ, predloha) {
     var s = D.stav();
     var n = s.nastaveni;
-    var vychoziUcet = (n.posledniUcet && D.najdi(s.ucty, n.posledniUcet)) ? n.posledniUcet : s.ucty[0].id;
+    var vychoziUcet = (n.posledniUcet && D.najdi(D.bezneUcty(), n.posledniUcet)) ? n.posledniUcet : D.bezneUcty()[0].id;
     var vychoziKat = {};
     ['vydaj', 'prijem'].forEach(function (t) {
       var ulozena = n.posledniKat && n.posledniKat[t];
@@ -1055,7 +1059,8 @@
     }
     vykresliSouhrnPodrobnosti();
     vykresliPolozky();
-    var ucty = D.stav().ucty;
+    // investice se nabízí jen u převodu (a u záznamu, který už na ní je)
+    var ucty = D.stav().ucty.filter(function (u) { return !u.investice || typ === 'prevod' || u.id === zaznam.ucet; });
     $('vyber-uctu').innerHTML = ucty.map(function (u) {
       return '<button class="chip' + (u.id === zaznam.ucet ? ' chip-akt' : '') +
         '" data-vyberucet="' + esc(u.id) + '">' + ik(u.ikona) + esc(u.nazev) + '</button>';
@@ -1087,7 +1092,7 @@
     }).join('') +
       '<button class="chip' + (jinyDen ? ' chip-akt' : '') + '" data-zapisden="jiny">' + ik('kalendar') +
         (jinyDen ? esc(D.popisDne(datum).split(' · ')[0]) : 'Jindy') + '</button>';
-    if (zaznam.typ !== 'prevod' && D.stav().ucty.length > 1) {
+    if (zaznam.typ !== 'prevod' && D.bezneUcty().length > 1) {
       var u = D.ucet(zaznam.ucet);
       html += '<button class="chip chip-ucet" data-zapisucet="dalsi" title="Klepnutím přepnete účet">' +
         ik(u.ikona) + esc(u.nazev) + ik('ui-prevod') + '</button>';
@@ -1689,8 +1694,8 @@
     var s = D.stav();
     var minule = s.nastaveni.importUcet;
     if (minule && D.najdi(s.ucty, minule)) return minule;
-    var karta = s.ucty.filter(function (u) { return u.ikona === 'karta' || u.ikona === 'banka'; })[0];
-    return (karta || s.ucty.filter(function (u) { return u.ikona !== 'hotovost'; })[0] || s.ucty[0]).id;
+    var karta = D.bezneUcty().filter(function (u) { return u.ikona === 'karta' || u.ikona === 'banka'; })[0];
+    return (karta || D.bezneUcty().filter(function (u) { return u.ikona !== 'hotovost'; })[0] || s.ucty[0]).id;
   }
 
   function uctyHotovosti() {
@@ -1960,7 +1965,7 @@
       html += '<div>' + pohyby.length + ' ' + tvarPohybu(pohyby.length) + ' · ' +
         esc(D.popisDne(od).split(' · ')[0]) + ' – ' + esc(D.popisDne(doKdy).split(' · ')[0]) +
         '</div>';
-      var ucty = D.stav().ucty.filter(function (x) { return x.ikona !== 'hotovost'; });
+      var ucty = D.bezneUcty().filter(function (x) { return x.ikona !== 'hotovost'; });
       html += '<div class="imp-ucet"><span>Do účtu' + (imp.ucetSam ? ' <i>(poznáno podle souboru)</i>' : '') +
         '</span><div class="chipy chipy-obal">' + ucty.map(function (x) {
           return '<button class="chip' + (x.id === imp.ucet ? ' chip-akt' : '') + '" data-impucetseznam="' +
@@ -2488,7 +2493,7 @@
         return;
       }
       if (e.target.closest('[data-zapisucet]')) {
-        var ucty = D.stav().ucty;
+        var ucty = D.bezneUcty();
         var i = ucty.map(function (u) { return u.id; }).indexOf(zaznam.ucet);
         zaznam.ucet = ucty[(i + 1) % ucty.length].id;
         obnovTypZaznamu();
@@ -2625,6 +2630,16 @@
       });
     });
     zapojPostu();
+    global.FPlany.zapoj({
+      $: $, vse: vse, naSlys: naSlys, dialog: dialog, zavriDialog: zavriDialog, hlaska: hlaska, kc: kc, cislo: cislo, mena: mena,
+      castka: parsujCastku, ik: ik, esc: esc, vykresli: vykresli, jdi: jdi,
+      prevodDo: function (id) {
+        zaloz('prevod');
+        zaznam.ucetDo = id;
+        if (zaznam.ucet === id) zaznam.ucet = D.bezneUcty()[0].id;
+        otevriZaznam();
+      }
+    });
     naSlys($('tl-presuny-vse'), 'click', function () { vyresPresuny(D.moznePresuny(), true); });
     naSlys($('seznam-presunu'), 'click', function (e) {
       var b = e.target.closest('button');
@@ -3015,14 +3030,18 @@
 
   function pripravPostu(d, text) {
     var s = D.stav(), ulozene = s.nastaveni.ucetPosty || {};
-    var nehotovost = s.ucty.filter(function (u) { return u.ikona !== 'hotovost' && u.ikona !== 'sporeni'; });
+    var nehotovost = D.bezneUcty().filter(function (u) { return u.ikona !== 'hotovost' && u.ikona !== 'sporeni'; });
     posta = { d: d, text: text, ucty: {}, rucne: {} };
     d.pohyby.forEach(function (p) {
       [p.ucet, p.na].forEach(function (b) {
         if (!b || posta.ucty[b]) return;
         if (ulozene[b] && D.najdi(s.ucty, ulozene[b])) { posta.ucty[b] = ulozene[b]; return; }
         // nejdřív účet, který má banku v názvu, pak první volný
-        var jmeno = D_bez(b);
+        var jmeno = D_bez(nazevBanky(b));
+        if (jeInvestice(b)) {       // vklad k brokerovi: jen investice stejného jména, jinak založit
+          var iv = D.investice().filter(function (x) { return D_bez(x.nazev).indexOf(jmeno) >= 0 || jmeno.indexOf(D_bez(x.nazev)) >= 0; })[0];
+          posta.ucty[b] = iv ? iv.id : '+'; return;
+        }
         var u = s.ucty.filter(function (x) { return jmeno.length > 2 && D_bez(x.nazev).indexOf(jmeno) >= 0; })[0] ||
           (b === 'hotovost' ? uctyHotovosti() : null) ||
           nehotovost.filter(function (x) { return !Object.keys(posta.ucty).some(function (k) { return posta.ucty[k] === x.id; }); })[0];
@@ -3065,7 +3084,11 @@
     });
   }
 
+  /** Dávka značí brokera jako „inv:Název“. */
+  function jeInvestice(b) { return b.indexOf('inv:') === 0; }
+
   function nazevBanky(b) {
+    if (jeInvestice(b)) return b.slice(4) || 'Investice';
     return { rb: 'Raiffeisenbank', creditas: 'Creditas', hotovost: 'Hotovost', sporeni: 'Spoření', banka: 'Banka' }[b] || b;
   }
 
@@ -3140,6 +3163,7 @@
     Object.keys(posta.ucty).forEach(function (b) {
       if (posta.ucty[b] !== '+') return;
       var u = { id: D.noveId('u'), nazev: nazevBanky(b), ikona: 'banka', pocatek: 0, barva: s.ucty.length % 8 + 1 };
+      if (jeInvestice(b)) { u.investice = true; u.ikona = 'ui-grafy'; u.hodnoty = []; }
       s.ucty.push(u); posta.ucty[b] = u.id;
     });
     vybrane.forEach(function (p) {

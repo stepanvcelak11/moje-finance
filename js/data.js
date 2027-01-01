@@ -81,6 +81,7 @@
       kategorie: VYCHOZI_KATEGORIE.map(function (k) { return kopie(k); }),
       ucty: VYCHOZI_UCTY.map(function (u) { return kopie(u); }),
       rozpocty: {},
+      cile: [],
       pravidelne: [],
       pravidla: {},
       nastaveni: { mena: 'Kč', tema: 'auto', vytvoreno: dnesISO() }
@@ -158,6 +159,7 @@
         kategorie: Array.isArray(d.kategorie) && d.kategorie.length ? d.kategorie : z.kategorie,
         ucty: Array.isArray(d.ucty) && d.ucty.length ? d.ucty : z.ucty,
         rozpocty: d.rozpocty && typeof d.rozpocty === 'object' ? d.rozpocty : {},
+        cile: Array.isArray(d.cile) ? d.cile : [],
         pravidelne: Array.isArray(d.pravidelne) ? d.pravidelne : [],
         pravidla: d.pravidla && typeof d.pravidla === 'object' ? d.pravidla : {},
         nastaveni: Object.assign({}, z.nastaveni, d.nastaveni || {})
@@ -328,6 +330,7 @@
 
   function zustatekUctu(id) {
     var u = ucet(id);
+    if (u.investice) return hodnotaInvestice(u);
     var z = Number(u.pocatek) || 0;
     for (var i = 0; i < stav.transakce.length; i++) {
       var t = stav.transakce[i];
@@ -342,7 +345,7 @@
   }
 
   function celkovyZustatek() {
-    return stav.ucty.reduce(function (a, u) { return a + zustatekUctu(u.id); }, 0);
+    return bezneUcty().reduce(function (a, u) { return a + zustatekUctu(u.id); }, 0);
   }
 
   /** Výdaje seskupené po kategoriích, sestupně. */
@@ -700,7 +703,9 @@
 
   /** Zůstatek ke konci každého z posledních n měsíců. */
   function zustatkyMesicu(rok, mesic, n) {
-    var pocatek = stav.ucty.reduce(function (a, u) { return a + (Number(u.pocatek) || 0); }, 0);
+    var pocatek = bezneUcty().reduce(function (a, u) { return a + (Number(u.pocatek) || 0); }, 0);
+    var inv = {};
+    investice().forEach(function (u) { inv[u.id] = true; });
     var vysledek = [];
     for (var i = n - 1; i >= 0; i--) {
       var d = new Date(rok, mesic - i + 1, 0);       // poslední den měsíce
@@ -708,6 +713,11 @@
       var zmena = 0;
       stav.transakce.forEach(function (t) {
         if (t.datum > hranice) return;
+        if (t.typ === 'prevod') {            // jen vklad do investice nebo výběr z ní
+          zmena += (inv[t.ucet] ? t.castka : 0) - (inv[t.ucetDo] ? t.castka : 0);
+          return;
+        }
+        if (inv[t.ucet]) return;
         if (t.typ === 'prijem') zmena += t.castka;
         else if (t.typ === 'vydaj') zmena -= t.castka;
       });
@@ -870,7 +880,7 @@
       aplikace: 'Moje finance', verze: VERZE_DAT,
       zaloha: new Date().toISOString(),
       transakce: stav.transakce, kategorie: stav.kategorie, ucty: stav.ucty,
-      rozpocty: stav.rozpocty, pravidelne: stav.pravidelne, pravidla: stav.pravidla,
+      rozpocty: stav.rozpocty, cile: stav.cile, pravidelne: stav.pravidelne, pravidla: stav.pravidla,
       nastaveni: stav.nastaveni
     }, null, 1);
   }
@@ -941,6 +951,7 @@
     stav.kategorie = Array.isArray(d.kategorie) && d.kategorie.length ? d.kategorie : z.kategorie;
     stav.ucty = Array.isArray(d.ucty) && d.ucty.length ? d.ucty : z.ucty;
     stav.rozpocty = d.rozpocty && typeof d.rozpocty === 'object' ? d.rozpocty : {};
+    stav.cile = Array.isArray(d.cile) ? d.cile : [];
     stav.pravidelne = Array.isArray(d.pravidelne) ? d.pravidelne : [];
     stav.pravidla = d.pravidla && typeof d.pravidla === 'object' ? d.pravidla : {};
     stav.nastaveni = Object.assign({}, z.nastaveni, d.nastaveni || {});
@@ -995,6 +1006,129 @@
     stav.transakce[indexPodleId(stav.transakce, z.id)] = t;
     smazTransakci(na.id);
     return t;
+  }
+
+  /* ---------- 4.1: investice ----------
+     Investice je účet s `investice: true`. Vklad je převod z běžného účtu, takže není výdaj.
+     `pocatek` = kolik bylo vloženo ke dni `od`, `hodnoty` = [{ d, c, v }] co člověk opsal z appky brokera
+     (d = den, v = čas zápisu, aby se pohyb ze stejného dne nezapočítal dvakrát). */
+
+  function bezneUcty() { return stav.ucty.filter(function (u) { return !u.investice; }); }
+  function investice() { return stav.ucty.filter(function (u) { return u.investice; }); }
+
+  function jePo(t, den, cas) {
+    return !den || t.datum > den || (t.datum === den && t.vytvoreno > (cas || 0));
+  }
+
+  /** Čistý tok do investice po okamžiku (den, cas) a nejpozději `doDne`; `jenVklady` vynechá dividendy a poplatky. */
+  function tokInvestice(id, den, cas, doDne, jenVklady) {
+    return stav.transakce.reduce(function (a, t) {
+      if (!jePo(t, den, cas) || (doDne && t.datum > doDne)) return a;
+      if (t.typ === 'prevod') return a + (t.ucetDo === id ? t.castka : 0) - (t.ucet === id ? t.castka : 0);
+      if (jenVklady || t.ucet !== id) return a;
+      return a + (t.typ === 'prijem' ? t.castka : -t.castka);
+    }, 0);
+  }
+
+  function vlozeno(u, doDne) {
+    return (Number(u.pocatek) || 0) + tokInvestice(u.id, u.od, u.odCas, doDne, true);
+  }
+
+  function posledniHodnota(u, doDne) {
+    return (u.hodnoty || []).filter(function (h) { return !doDne || h.d <= doDne; })
+      .sort(function (a, b) { return a.d < b.d ? 1 : -1; })[0] || null;
+  }
+
+  /** Poslední opsaná hodnota + co od té doby přibylo nebo ubylo. */
+  function hodnotaInvestice(u, doDne) {
+    var h = posledniHodnota(u, doDne);
+    if (!h) return (Number(u.pocatek) || 0) + tokInvestice(u.id, u.od, u.odCas, doDne, false);
+    return h.c + tokInvestice(u.id, h.d, h.v, doDne, false);
+  }
+
+  function zapisHodnotu(u, castka) {
+    var d = dnesISO();
+    u.hodnoty = (u.hodnoty || []).filter(function (h) { return h.d !== d; });
+    u.hodnoty.push({ d: d, c: castka, v: Date.now() });
+  }
+
+  function souhrnInvestic() {
+    var s = { vlozeno: 0, hodnota: 0 };
+    s.polozky = investice().map(function (u) {
+      var p = { id: u.id, nazev: u.nazev, barva: u.barva, vlozeno: vlozeno(u), hodnota: hodnotaInvestice(u), posledni: posledniHodnota(u) };
+      p.zisk = p.hodnota - p.vlozeno;
+      s.vlozeno += p.vlozeno; s.hodnota += p.hodnota;
+      return p;
+    }).sort(function (a, b) { return b.hodnota - a.hodnota; });
+    s.zisk = s.hodnota - s.vlozeno;
+    return s;
+  }
+
+  /** Konce měsíců: vloženo a hodnota. Začíná měsícem, od kterého se o investicích něco ví. */
+  function vyvojInvestic(n) {
+    var d = new Date(), pole = [];
+    var zacatky = {};
+    investice().forEach(function (u) {
+      zacatky[u.id] = stav.transakce.reduce(function (a, t) {
+        return (t.ucet === u.id || t.ucetDo === u.id) && jePo(t, u.od, u.odCas) && t.datum < a ? t.datum : a;
+      }, u.od || '9999');
+    });
+    for (var i = n - 1; i >= 0; i--) {
+      var k = new Date(d.getFullYear(), d.getMonth() - i + 1, 0), hranice = naISO(k);
+      var b = { popis: MESICE_KRATCE[k.getMonth()], vlozeno: 0, hodnota: 0 }, zname = false;
+      investice().forEach(function (u) {
+        if (zacatky[u.id] > hranice) return;
+        zname = true;
+        b.vlozeno += vlozeno(u, hranice); b.hodnota += hodnotaInvestice(u, hranice);
+      });
+      if (zname) pole.push(b);
+    }
+    return pole;
+  }
+
+  /** Kolik vyroste z `start` a měsíčního vkladu za `let` let při ročním výnosu `vynos` %. */
+  function narust(start, mesicne, vynos, roku) {
+    var r = Math.pow(1 + vynos / 100, 1 / 12) - 1, pole = [{ vlozeno: start, hodnota: start }], h = start;
+    for (var m = 1; m <= roku * 12; m++) {
+      h = h * (1 + r) + mesicne;
+      if (m % 12 === 0) pole.push({ vlozeno: start + mesicne * m, hodnota: h });
+    }
+    return pole;
+  }
+
+  /* ---------- 4.1: plány ---------- */
+
+  /** Průměr posledních až 3 celých měsíců: příjmy, výdaje a vklady do investic mimo `bezUctu`. */
+  function obvyklyMesic(bezUctu) {
+    var d = new Date(), ted = poradiMesice(d.getFullYear(), d.getMonth());
+    var n = Math.min(3, ted - prvniMesic()), v = { mesicu: n, prijmy: 0, vydaje: 0, investice: 0 };
+    if (!(n >= 1)) { v.mesicu = 0; return v; }
+    var inv = {};
+    investice().forEach(function (u) { if (!bezUctu || !bezUctu[u.id]) inv[u.id] = true; });
+    stav.transakce.forEach(function (t) {
+      var o = ted - poradiZData(t.datum);
+      if (o < 1 || o > n) return;
+      if (t.typ === 'prijem') v.prijmy += t.castka / n;
+      else if (t.typ === 'vydaj') v.vydaje += t.castka / n;
+      else v.investice += ((inv[t.ucetDo] ? t.castka : 0) - (inv[t.ucet] ? t.castka : 0)) / n;
+    });
+    return v;
+  }
+
+  /** Stav jednoho plánu: kolik je, kolik chybí a kolik měsíčně odkládat. */
+  function stavCile(c) {
+    var u = c.ucet && najdi(stav.ucty, c.ucet);
+    var mam = Math.max(0, u ? zustatekUctu(u.id) : Number(c.mam) || 0);
+    var v = { mam: mam, zbyva: Math.max(0, c.cil - mam), podil: c.cil > 0 ? Math.min(1, mam / c.cil) : 0, ucet: u || null };
+    v.hotovo = v.zbyva < 0.5;
+    if (c.termin && !v.hotovo) {
+      var d = new Date();
+      var m = poradiMesice(+c.termin.slice(0, 4), +c.termin.slice(5, 7) - 1) - poradiMesice(d.getFullYear(), d.getMonth());
+      v.poTerminu = m < 0;
+      v.mesicu = Math.max(1, m);
+      v.mesicne = v.zbyva / v.mesicu;
+    }
+    return v;
   }
 
   /* ---------- 4.0: srovnání měsíců a let, klouzavý průměr ---------- */
@@ -1298,6 +1432,15 @@
     souhrnDnes: souhrnDnes,
     souhrnTydne: souhrnTydne,
     limitMesice: limitMesice,
+    bezneUcty: bezneUcty,
+    investice: investice,
+    vlozeno: vlozeno,
+    zapisHodnotu: zapisHodnotu,
+    souhrnInvestic: souhrnInvestic,
+    vyvojInvestic: vyvojInvestic,
+    narust: narust,
+    obvyklyMesic: obvyklyMesic,
+    stavCile: stavCile,
     moznePresuny: moznePresuny,
     spojPresun: spojPresun,
     mesiceSPrumerem: mesiceSPrumerem,

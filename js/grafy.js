@@ -45,7 +45,7 @@
     var dily = slozDily(polozky);
     var celkem = dily.reduce(function (a, p) { return a + p.castka; }, 0);
     if (!celkem) return '';
-    var html = '<div class="podil-pruh" role="img" aria-label="Rozdělení výdajů podle kategorií">';
+    var html = '<div class="podil-pruh" role="img" aria-label="Rozdělení">';
     var predchoziSlot = null;
     dily.forEach(function (p) {
       var podil = p.castka / celkem * 100;
@@ -265,6 +265,21 @@
     }).join('');
   }
 
+  /** Hodnota proti vloženému (investice i výhled). `popisky` jsou pod grafem. */
+  function caraInvestic(body, popisky, formatuj) {
+    var S = 300, V = 120, max = 1;
+    body.forEach(function (b) { max = Math.max(max, b.hodnota, b.vlozeno); });
+    var hod = cesta(body.map(function (b) { return b.hodnota; }), S, V, max);
+    return '<div class="osa-max">' + esc(formatuj(Math.round(max))) + '</div>' +
+      '<svg class="cara-svg" viewBox="0 0 ' + S + ' ' + V + '" preserveAspectRatio="none" role="img" aria-label="Hodnota a vložené peníze">' +
+      '<path class="cara-plocha" d="' + hod + ' L' + S + ' ' + V + ' L0 ' + V + ' Z"/>' +
+      '<path class="cara-minule" d="' + cesta(body.map(function (b) { return b.vlozeno; }), S, V, max) + '"/>' +
+      '<path class="cara-ted" d="' + hod + '"/></svg>' +
+      '<div class="osa-kraje">' + popisky.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('') + '</div>' +
+      '<div class="legenda"><span><i class="cara-vzorek cara-vzorek-ted"></i>Hodnota</span>' +
+      '<span><i class="cara-vzorek cara-vzorek-minule"></i>Vloženo</span></div>';
+  }
+
   /** Body čáry na plátně 0 0 300 110. */
   function cesta(hodnoty, sirka, vyska, max) {
     if (!hodnoty.length) return '';
@@ -365,6 +380,7 @@
     barva: barva,
     prstenec: prstenec,
     sloupceDnu: sloupceDnu,
+    caraInvestic: caraInvestic,
     mesiceKlouzave: mesiceKlouzave,
     rokyVedleSebe: rokyVedleSebe,
     srovnaniRadky: srovnaniRadky,
