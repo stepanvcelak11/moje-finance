@@ -171,13 +171,24 @@
 
   /* ---------- biometrika (WebAuthn + rozšíření PRF) ---------- */
 
+  /** Jak se tomu na tomhle zařízení říká. iPhony s výřezem mají displej aspoň 812 bodů vysoký. */
+  function nazevBiometriky() {
+    if (/iPhone/.test(navigator.userAgent)) return Math.max(global.screen.height, global.screen.width) >= 812 ? 'Face ID' : 'Touch ID';
+    return 'otisk nebo obličej';
+  }
+
+  function prfZ(cred) {
+    var v = cred && cred.getClientExtensionResults();
+    return v && v.prf && v.prf.results && v.prf.results.first || null;
+  }
+
   function zaregistrujBiometriku() {
     var prfSul = nahodne(32);
     return navigator.credentials.create({
       publicKey: {
         challenge: nahodne(32),
         rp: { name: 'Moje finance' },
-        user: { id: nahodne(16), name: 'moje-finance', displayName: 'Moje finance' },
+        user: { id: nahodne(16), name: 'Zámek aplikace', displayName: 'Moje finance' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: {
           authenticatorAttachment: 'platform',
@@ -185,15 +196,12 @@
           residentKey: 'discouraged'
         },
         timeout: 60000,
-        extensions: { prf: {} }
+        extensions: { prf: { eval: { first: prfSul } } }
       }
     }).then(function (cred) {
       if (!cred) throw new Error('bez pověření');
-      var vysledky = cred.getClientExtensionResults();
-      if (!vysledky || !vysledky.prf || !vysledky.prf.enabled) {
-        throw new Error('NEPODPORUJE');
-      }
-      return { id: cred.rawId, prfSul: prfSul };
+      // klíč přijde rovnou, nebo až při druhém ověření
+      return { id: cred.rawId, prfSul: prfSul, vystup: prfZ(cred) };
     });
   }
 
@@ -201,15 +209,15 @@
     return navigator.credentials.get({
       publicKey: {
         challenge: nahodne(32),
-        allowCredentials: [{ type: 'public-key', id: zB64(idB64) }],
+        allowCredentials: [{ type: 'public-key', id: zB64(idB64), transports: ['internal'] }],
         userVerification: 'required',
         timeout: 60000,
         extensions: { prf: { eval: { first: zB64(prfSulB64) } } }
       }
     }).then(function (cred) {
-      var v = cred && cred.getClientExtensionResults();
-      if (!v || !v.prf || !v.prf.results || !v.prf.results.first) throw new Error('NEPODPORUJE');
-      return v.prf.results.first;
+      var v = prfZ(cred);
+      if (!v) throw new Error('NEPODPORUJE');
+      return v;
     });
   }
 
@@ -294,13 +302,25 @@
       });
   }
 
+  var rozdelana = null;      // klíč založený, ale ještě jednou nepotvrzený
+
+  /**
+   * iPhone pustí ověření jen přímo po klepnutí. Když druhé ověření bez klepnutí
+   * odmítne, skončí to chybou JESTE_JEDNOU a další volání z tlačítka ho dokončí.
+   */
   function zapniBiometriku() {
-    return zaregistrujBiometriku().then(function (reg) {
+    var poKlepnuti = !!rozdelana;
+    return (rozdelana ? Promise.resolve(rozdelana) : zaregistrujBiometriku()).then(function (reg) {
       var idB64 = doB64(reg.id), sulB64 = doB64(reg.prfSul);
-      return ziskejPrf(idB64, sulB64)
+      return (reg.vystup ? Promise.resolve(reg.vystup) : ziskejPrf(idB64, sulB64)).catch(function (e) {
+        rozdelana = null;
+        if (!poKlepnuti && e && e.name === 'NotAllowedError') { rozdelana = reg; throw new Error('JESTE_JEDNOU'); }
+        throw e;
+      })
         .then(function (vystup) { return klicZBiometriky(vystup, reg.prfSul); })
         .then(function (kek) { return zabal(dek, kek); })
         .then(function (z) {
+          rozdelana = null;
           obalka.bio = { id: idB64, sul: sulB64, iv: z.iv, obal: z.obal };
           return D.ulozHned();
         });
@@ -392,7 +412,7 @@
       ? '<button class="kl-tl kl-vedlejsi" data-kl="ok" aria-label="Potvrdit" ' +
           (zadano.length >= DELKA_MIN ? '' : 'disabled') + '>' + ik.svg('ui-ok') + '</button>'
       : (maBiometriku()
-          ? '<button class="kl-tl kl-vedlejsi" data-kl="bio" aria-label="Odemknout otiskem">' +
+          ? '<button class="kl-tl kl-vedlejsi" data-kl="bio" aria-label="Odemknout bez PINu">' +
             ik.svg('ui-otisk') + '</button>'
           : '<span></span>');
 
@@ -403,6 +423,8 @@
     html += '<button class="kl-tl kl-vedlejsi" data-kl="zpet" aria-label="Smazat">' +
       ik.svg('ui-backspace') + '</button>';
     $('klavesnice').innerHTML = html;
+    $('zamek-bio').hidden = nastavuje || !maBiometriku();
+    $('zamek-bio').innerHTML = ik.svg('ui-otisk') + (nazevBiometriky().indexOf(' ID') > 0 ? 'Odemknout přes ' + nazevBiometriky() : 'Odemknout otiskem nebo obličejem');
   }
 
   function chyba(text) {
@@ -509,12 +531,18 @@
     document.body.classList.remove('zamceno');
   }
 
+  var overuje = false;
+
   function zkusBiometriku() {
-    if (!maBiometriku()) return;
-    $('zamek-popis').textContent = 'Čekám na otisk…';
+    if (!maBiometriku() || overuje) return;
+    overuje = true;
+    $('zamek-popis').textContent = 'Ověřuji…';
     odemkniBiometrikou().then(function () {
+      overuje = false;
       schovejAPust();
     }).catch(function () {
+      overuje = false;
+      if (!zamceno) return;      // mezitím odemčeno PINem
       $('zamek-popis').textContent = 'Zadejte PIN';
       chyba('');
     });
@@ -540,6 +568,7 @@
       if (b && !b.disabled) stiskni(b.getAttribute('data-kl'));
     });
 
+    $('zamek-bio').addEventListener('click', zkusBiometriku);
     $('zamek-zrusit').addEventListener('click', zrusNastaveni);
     $('zamek-zapomenuty').addEventListener('click', zapomenutyPin);
     $('zamek-smazat').addEventListener('click', smazZamceneData);
@@ -587,6 +616,7 @@
     podporovano: podporovano,
     biometrikaMozna: biometrikaMozna,
     maBiometriku: maBiometriku,
+    nazevBiometriky: nazevBiometriky,
     zapniBiometriku: zapniBiometriku,
     vypniBiometriku: vypniBiometriku,
     zmenPin: zmenPin,

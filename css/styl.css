@@ -809,12 +809,6 @@ body {
   -webkit-font-smoothing: antialiased;
   padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
-/* pás pod stavovým řádkem – ať je nahoře barva i na stránkách bez hlavičky */
-body::before {
-  content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 45;
-  height: env(safe-area-inset-top); background: var(--pas-1);
-}
-body.zamceno::before { display: none; }
 
 /* ---------- hlavička = začátek barevného pásu ---------- */
 .hlavicka {

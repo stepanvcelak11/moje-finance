@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '6.1';
+  var VERZE = '6.2';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -1707,7 +1707,7 @@
     if (!Z.jeZapnut()) {
       html = '<p class="napoveda napoveda-nahore">Zámek je vypnutý – data leží v telefonu ' +
         'nezašifrovaná a otevře je každý, kdo drží odemčený telefon. Po zapnutí se zamknou PINem, ' +
-        'otiskem nebo obličejem.</p>' +
+        (/ ID$/.test(Z.nazevBiometriky()) ? 'nebo přes ' + Z.nazevBiometriky() : 'otiskem nebo obličejem') + '.</p>' +
         '<button class="tl tl-hlavni tl-siroke" style="margin-top:0" id="tl-zapni-zamek">Zapnout zámek</button>';
       $('stav-zamku').innerHTML = html;
       return;
@@ -1722,7 +1722,7 @@
         '<button class="tl" data-zamek="pin">Změnit</button></div>';
 
     if (Z.biometrikaMozna()) {
-      html += '<div class="zamek-radek"><span><b>Otisk nebo obličej</b><i>' +
+      html += '<div class="zamek-radek"><span><b>' + esc(Z.nazevBiometriky().charAt(0).toUpperCase() + Z.nazevBiometriky().slice(1)) + '</b><i>' +
         (maBio ? 'Zapnuto – PIN zůstává jako záloha.' : 'Rychlejší odemykání, PIN zůstává.') +
         '</i></span><button class="tl" data-zamek="' + (maBio ? 'bio-pryc' : 'bio') + '">' +
         (maBio ? 'Vypnout' : 'Zapnout') + '</button></div>';
@@ -1778,21 +1778,32 @@
     if (co === 'pin') { dialogZmenyPinu(); return; }
     if (co === 'ted') { Z.zamkni(); return; }
     if (co === 'bio') {
-      hlaska('Potvrďte otiskem nebo obličejem…');
+      var jmeno = Z.nazevBiometriky(), iphone = / ID$/.test(jmeno);
       Z.zapniBiometriku().then(function () {
         vykresliZabezpeceni();
-        hlaska('Hotovo, teď půjde odemknout otiskem.');
+        hlaska(iphone ? jmeno + ' je zapnuté.' : 'Hotovo, teď půjde odemknout bez PINu.');
       }).catch(function (e) {
-        hlaska(String(e && e.message) === 'NEPODPORUJE'
-          ? 'Tenhle telefon odemykání otiskem pro aplikaci v prohlížeči nepodporuje.'
-          : 'Nepovedlo se, zůstává PIN.');
+        if (String(e && e.message) === 'JESTE_JEDNOU') {
+          dialog({
+            titulek: 'Ještě jednou', ano: iphone ? 'Potvrdit přes ' + jmeno : 'Potvrdit', ne: 'Zrušit',
+            telo: '<p>Zbývá poslední ověření, pak už bude odemykání fungovat.</p>',
+            potvrd: function () { obsluhaZabezpeceni('bio'); return true; }
+          });
+          return;
+        }
+        if (String(e && e.message) === 'NEPODPORUJE') { hlaska('Tenhle telefon to pro webovou appku neumí, zůstává PIN.'); return; }
+        dialog({
+          titulek: 'Nepovedlo se to zapnout', ano: 'Rozumím', bezZruseni: true,
+          telo: '<p>Zůstává PIN. ' + (iphone ? 'iPhone potřebuje mít zapnutou <b>Klíčenku na iCloudu</b> (Nastavení → vaše jméno → iCloud → Hesla) a v <b>Nastavení → ' +
+            jmeno + ' a kód</b> povolené automatické vyplňování hesel. Potom to zkuste znovu ve Víc.' : 'Zkuste to znovu ve Víc → Zabezpečení.') + '</p>'
+        });
       });
       return;
     }
     if (co === 'bio-pryc') {
       Z.vypniBiometriku().then(function () {
         vykresliZabezpeceni();
-        hlaska('Odemykání otiskem vypnuto.');
+        hlaska('Vypnuto, zůstává PIN.');
       });
       return;
     }
@@ -2480,7 +2491,7 @@
       global.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (umi) {
         if (!umi || global.FZamek.jeZamceno()) return;
         dialog({
-          titulek: 'Odemykat otiskem nebo obličejem?',
+          titulek: / ID$/.test(global.FZamek.nazevBiometriky()) ? 'Odemykat přes ' + global.FZamek.nazevBiometriky() + '?' : 'Odemykat otiskem nebo obličejem?',
           telo: '<p>Nebudete muset pokaždé psát PIN. Ten zůstane jako záloha.</p>',
           ano: 'Zapnout', ne: 'Jen PIN',
           potvrd: function () { obsluhaZabezpeceni('bio'); return true; }
@@ -2551,6 +2562,7 @@
 
   function start() {
     sledujViditelnouPlochu();
+    vse('[data-bio]').forEach(function (e) { e.textContent = global.FZamek.nazevBiometriky(); });
     // servisní vrstva pro běh bez signálu
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

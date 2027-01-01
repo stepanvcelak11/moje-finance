@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="ikony/appka-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Finance">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- bez apple-mobile-web-app-status-bar-style: „black-translucent“ od iOS 26 rozmaže horní okraj -->
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preload" href="pismo/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/styl.css">
@@ -19,6 +19,7 @@
 </head>
 <body>
 
+<div class="horni-pruh" aria-hidden="true"></div>
 <header class="hlavicka" id="hlavicka">
   <div class="hlavicka-radek">
     <button class="mesic-sip" id="mesic-zpet" aria-label="Předchozí měsíc" data-ikona="ui-vlevo"></button>
@@ -78,7 +79,7 @@
 
     <div class="karta" id="karta-zamek" hidden>
       <div class="karta-hlava"><h2>Zamkněte si finance</h2><span class="zamek-ikona" data-ikona="ui-zamek"></span></div>
-      <p class="zaloha-text">PIN, otisk nebo obličej. Data se v telefonu zašifrují a appka se sama zamkne, když ji zavřete.</p>
+      <p class="zaloha-text">PIN a <span data-bio>otisk nebo obličej</span>. Data se v telefonu zašifrují a appka se sama zamkne, když ji zavřete.</p>
       <div class="zaloha-tl"><button class="tl" id="tl-zamek-ne">Teď ne</button><button class="tl tl-hlavni" id="tl-zamek-ano">Nastavit PIN</button></div>
     </div>
 
@@ -573,6 +574,7 @@
     <p class="zamek-popis" id="zamek-popis">Zadejte PIN</p>
     <div class="zamek-tecky" id="zamek-tecky"></div>
     <p class="zamek-chyba" id="zamek-chyba">&nbsp;</p>
+    <button class="tl tl-hlavni zamek-bio" id="zamek-bio" hidden></button>
     <div class="klavesnice" id="klavesnice"></div>
     <p class="zamek-poznamka" id="zamek-poznamka" hidden>
       PINem se data v telefonu zašifrují. <b>Zapomenutý PIN nejde obnovit</b> –

@@ -234,6 +234,43 @@ with sync_playwright() as p:
     page.click("#zamek-smazat"); page.wait_for_timeout(1200)
     kontrola("po smazani cista appka", page.is_visible("#karta-start") and page.is_hidden("#zamek"))
 
+    # ---------- Face ID (virtualni snimac) ----------
+    b2 = p.chromium.launch()
+    c2 = b2.new_context(viewport={"width": 393, "height": 852}, screen={"width": 393, "height": 852}, locale="cs-CZ",
+                        user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1")
+    stara, page = page, c2.new_page(); page.on("pageerror", lambda e: chyby.append("pageerror: " + str(e)))
+    cdp = c2.new_cdp_session(page); cdp.send("WebAuthn.enable")
+    cdp.send("WebAuthn.addVirtualAuthenticator", {"options": {"protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal",
+             "hasResidentKey": True, "hasUserVerification": True, "hasPrf": True, "isUserVerified": True, "automaticPresenceSimulation": True}})
+    page.goto(ADR.replace("127.0.0.1", "localhost")); page.wait_for_timeout(500)
+    kontrola("na iPhonu se mluvi o Face ID", "PIN a Face ID" in txt("#karta-zamek"), txt("#karta-zamek"))
+    snimek("iphone.png")
+    page.click("#tl-zamek-ano"); page.wait_for_timeout(200); pin("2580", True); pin("2580", True)
+    page.wait_for_selector("#prekryv-dialog", state="visible", timeout=20000)
+    kontrola("po PINu nabidne Face ID", "Odemykat přes Face ID?" in page.inner_text("#prekryv-dialog"))
+    # iPhone umi druhe overeni bez klepnuti odmitnout a klic pri zalozeni nevratit
+    ev("""(function(){var c=navigator.credentials, vytvor=c.create.bind(c), ziskej=c.get.bind(c), n=0;
+      c.create=function(o){ o.publicKey.extensions={prf:{}}; return vytvor(o); };
+      c.get=function(o){ return n++ ? ziskej(o) : Promise.reject(new DOMException('gesto','NotAllowedError')); };})()""")
+    page.click("#dialog-ano"); page.wait_for_timeout(900)
+    kontrola("odmitnute overeni jde dokoncit klepnutim", "Ještě jednou" in page.inner_text("#prekryv-dialog"), page.inner_text("#prekryv-dialog"))
+    page.click("#dialog-ano"); page.wait_for_timeout(1200)
+    for o in ("prehled", "historie", "ucty", "nastaveni"):
+        jdi(o)
+        kontrola("horni pruh drzi: " + o, ev("(function(){var e=document.elementsFromPoint(innerWidth/2,4)[0],r=e.getBoundingClientRect(),c=getComputedStyle(e);return c.position==='fixed'&&r.width>=innerWidth&&r.height>10&&c.backgroundColor==='rgb(14, 59, 44)'})()"))
+    kontrola("Face ID zapnute", ev("FZamek.maBiometriku()"))
+    page.click(".nav-tl[data-jdi='nastaveni']"); page.wait_for_timeout(200)
+    kontrola("Face ID je v nastaveni", "Face ID" in txt("#stav-zamku"))
+    page.reload(); page.wait_for_timeout(1800)
+    kontrola("po startu odemkne Face ID samo", page.is_hidden("#zamek") and not ev("FZamek.jeZamceno()"))
+    # samo se to nepovede -> zbyva tlacitko i PIN
+    ev("(function(){var c=navigator.credentials,z=c.get.bind(c),n=0;c.get=function(o){return n++?z(o):Promise.reject(new DOMException('x','NotAllowedError'));}; FZamek.zamkni();})()"); page.wait_for_timeout(900)
+    kontrola("tlacitko Face ID na zamku", page.is_visible("#zamek-bio") and "Odemknout přes Face ID" in txt("#zamek-bio"))
+    snimek("faceid.png")
+    page.click("#zamek-bio"); page.wait_for_selector("#zamek", state="hidden", timeout=8000)
+    kontrola("tlacitko odemklo", not ev("FZamek.jeZamceno()"))
+    b2.close(); page = stara
+
     # ---------- obchody a pravidelne platby na Prehledu ----------
     ev("""(function(){var d=new Date();[2,1,0].forEach(function(n){var x=new Date(d.getFullYear(),d.getMonth()-n,1,12);
       FData.pridejTransakci({datum:FData.naISO(x),castka:299,typ:'vydaj',kat:'k-zabava',ucet:'u-karta',ucetDo:null,pozn:'HBO MAX',klic:'hbo max'});

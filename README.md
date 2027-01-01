@@ -9,6 +9,11 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 6.2 – iPhone: ostrý horní okraj a Face ID**
+- stavový řádek už není průhledný, od iOS 26 kvůli tomu systém rozmazával hlavičku. Nastavení se čte
+  při přidání na plochu, takže se projeví až po odebrání a novém přidání (předtím záloha!)
+- zámek mluví o Face ID / Touch ID, má na něj velké tlačítko a nabídne ho hned po nastavení PINu
+
 **Verze 6.1 – bez výpisů z banky, pořádný zámek**
 - načítání výpisů (CSV, Excel, GPC) je pryč; platby se zapisují ručně nebo přijdou z e-mailu
 - zámek nabídne Přehled sám, ve *Víc* je nahoře; po nastavení PINu nabídne otisk nebo obličej
