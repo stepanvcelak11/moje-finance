@@ -101,6 +101,8 @@ with sync_playwright() as p:
     # ---------- prvni spusteni: bez PINu rovnou do appky ----------
     kontrola("prvni spusteni bez PINu", not page.is_visible("#zamek") and
              page.is_visible("#pohled-prehled"))
+    # volitelne karty zapnout, at se vyzkousi vsechny
+    page.evaluate("""FData.stav().nastaveni.karty = {'karta-dnesek': true, 'karta-tyden': true, 'karta-obchody': true, 'karta-predplatne': true}; FData.ulozHned()""")
     kontrola("prazdna appka nabizi dve cesty", page.is_visible("#karta-start"))
 
     # ---------- zamek se zapina dobrovolne ve Vic ----------

@@ -1270,3 +1270,43 @@ h2 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 .vyhled-vysledek { font-size: 14px; line-height: 1.5; margin: 4px 0 8px; }
 .vyhled-vysledek b { font-size: 20px; letter-spacing: -.02em; display: block; }
 .cisla-dve { grid-template-columns: 1fr 1fr; }
+
+/* =================================================================
+   5.0 – kratší Přehled, shrnutí, výhled, hlídač, štítky, dluhy
+   ================================================================= */
+.nechci { display: none !important; }
+button, input, select, textarea { font-family: inherit; }
+select.pole {
+  appearance: none; -webkit-appearance: none; padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+.hlaska { padding: 9px 16px; font-size: 13px; bottom: calc(88px + env(safe-area-inset-bottom)); width: max-content; }
+.tl-karty { display: block; margin: 2px auto 0; padding: 10px; }
+.karta-volba { display: flex !important; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 15px !important; color: var(--ink) !important; }
+.vety { margin: 0; padding: 0; list-style: none; }
+.vety li { font-size: 14px; line-height: 1.5; color: var(--ink-2); padding: 5px 0; }
+.vety b { color: var(--ink); }
+.zaloha-text { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.zaloha-text b { color: var(--ink); }
+.zaloha-tl { display: grid; grid-template-columns: 1fr 2fr; gap: 9px; }
+.vyhled-cislo { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.vyhled-cislo i { display: block; font-size: 13px; font-weight: 400; font-style: normal; letter-spacing: 0; color: var(--ink-2); }
+.vyhled-platby { margin-top: 10px; font-size: 14px; }
+.vyhled-platby > div { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.vyhled-platby span:first-child { color: var(--ink-2); }
+.vyhled-platby b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.upozorneni { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; border-top: 1px solid var(--line); padding: 9px 0; }
+.upozorneni:first-child { border-top: 0; }
+.upozorneni-text { border: 0; background: none; padding: 0; text-align: left; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.upozorneni-text b { color: var(--ink); }
+.stitek-radek { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 0; text-align: left; font-size: 15px; }
+.stitek-radek i { display: block; font-size: 12px; font-style: normal; font-weight: 400; color: var(--ink-2); }
+.stitek-radek > b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stitek-radek b.prijem { color: var(--prijem); }
+.stitek-radek b.vydaj { color: var(--vydaj); }
+.s-pismeny { position: relative; }
+.s-pismeny b { font-size: 14px; letter-spacing: -.02em; }
+.s-pismeny .ik { position: absolute; right: -5px; bottom: -5px; width: 18px !important; height: 18px !important; padding: 3px; border-radius: 50%; background: var(--surface); }
+#skupina-dluzi .pole:first-child { flex: 1; }
+#majetek-ucty { margin-top: 0; }

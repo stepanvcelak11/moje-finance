@@ -74,6 +74,26 @@
       <div class="rychle-chipy" id="rychle-chipy"></div>
     </div>
 
+    <div class="karta" id="karta-zaloha" hidden>
+      <p class="zaloha-text" id="zaloha-text"></p>
+      <div class="zaloha-tl"><button class="tl" id="tl-zaloha-pozdeji">Za týden</button><button class="tl tl-hlavni" id="tl-zaloha-ted">Zálohovat teď</button></div>
+    </div>
+
+    <div class="karta" id="karta-shrnuti" hidden>
+      <div class="karta-hlava"><h2 id="shrnuti-nadpis"></h2><button class="smaz-x" id="tl-shrnuti-pryc" aria-label="Skrýt" data-ikona="ui-zavrit"></button></div>
+      <div id="shrnuti-obsah"></div>
+    </div>
+
+    <div class="karta" id="karta-hlidac" hidden>
+      <div class="karta-hlava"><h2>Všimněte si</h2></div>
+      <div id="hlidac-obsah"></div>
+    </div>
+
+    <div class="karta" id="karta-vyhled" hidden>
+      <div class="karta-hlava"><h2 id="vyhled-nadpis"></h2></div>
+      <div id="vyhled-obsah"></div>
+    </div>
+
     <div class="karta dnesek" id="karta-dnesek" hidden>
       <div class="dnesek-serie" id="dnesek-serie"></div>
       <div class="dnesek-text" id="dnesek-text"></div>
@@ -149,6 +169,8 @@
       <div id="posledni-pohyby"></div>
     </div>
 
+    <button class="odkaz tl-karty" id="tl-karty" hidden>Upravit, co je na Přehledu</button>
+
   </section>
 
   <!-- ============ HISTORIE ============ -->
@@ -175,18 +197,18 @@
 
   <!-- ============ ÚČTY ============ -->
   <section class="pohled" id="pohled-ucty" hidden>
-    <h1 class="nadpis-stranky">Účty</h1>
+    <h1 class="nadpis-stranky">Majetek</h1>
+    <div class="karta hero hero-maly">
+      <div class="hero-popis">Celkem máte</div>
+      <div class="hero-cislo" id="ucty-celkem">0 Kč</div>
+      <div class="hero-popis" id="ucty-majetek"></div>
+    </div>
     <div class="prepinac" id="prepinac-majetku">
       <button data-majetek="ucty" class="prep-akt">Účty</button>
       <button data-majetek="plany">Plány</button>
       <button data-majetek="investice">Investice</button>
     </div>
     <div id="majetek-ucty">
-    <div class="karta hero hero-maly">
-      <div class="hero-popis">Zůstatek celkem</div>
-      <div class="hero-cislo" id="ucty-celkem">0 Kč</div>
-      <div class="hero-popis" id="ucty-majetek"></div>
-    </div>
     <div id="seznam-uctu"></div>
     <div class="tlacitka-radek">
       <button class="tl tl-hlavni tl-radek" data-akce="import"><span data-ikona="ui-nahrat"></span> Načíst výpis z banky</button>
@@ -208,6 +230,10 @@
 
     <div class="grafy-cast" id="grafy-mesic">
       <div class="cisla" id="grafy-cisla"></div>
+      <div class="karta" id="karta-graf-shrnuti" hidden>
+        <div class="karta-hlava"><h2>V kostce</h2></div>
+        <div id="graf-shrnuti"></div>
+      </div>
       <div class="karta">
         <div class="karta-hlava"><h2>Měsíce vedle sebe</h2>
           <select class="pole pole-male" id="grafy-kat" aria-label="Která kategorie"></select></div>
@@ -266,6 +292,10 @@
         <div class="karta-hlava"><h2>Kategorie proti loňsku</h2></div>
         <p class="graf-pod" id="rok-popis"></p>
         <div id="graf-rok-kat"></div>
+      </div>
+      <div class="karta" id="karta-stitky" hidden>
+        <div class="karta-hlava"><h2>Štítky</h2></div>
+        <div id="graf-stitky"></div>
       </div>
       <div class="karta" id="karta-vsechny-roky">
         <div class="karta-hlava"><h2>Všechny roky</h2></div>
@@ -368,7 +398,7 @@
       <div class="karta-hlava"><h2>Data</h2></div>
       <p class="napoveda napoveda-nahore">Všechno je uložené jen ve vašem telefonu. Zálohu si čas od času stáhněte.</p>
       <div class="tlacitka-radek">
-        <button class="tl tl-hlavni" id="tl-zaloha">⇩ Stáhnout zálohu (JSON)</button>
+        <button class="tl tl-hlavni" id="tl-zaloha">⇧ Zálohovat (Disk, Soubory…)</button>
         <button class="tl" id="tl-obnova">⇧ Načíst zálohu</button>
         <button class="tl" id="tl-csv">⇩ Export do CSV (Excel)</button>
         <button class="tl tl-nebezpeci" id="tl-vymaz">Smazat všechna data</button>
@@ -386,7 +416,7 @@
   <button class="nav-tl nav-akt" data-jdi="prehled"><span class="nav-ikona" data-ikona="ui-prehled"></span><span>Přehled</span></button>
   <button class="nav-tl" data-jdi="historie"><span class="nav-ikona" data-ikona="ui-historie"></span><span>Historie</span></button>
   <button class="nav-plus" id="tl-pridat" aria-label="Přidat záznam" data-ikona="ui-plus"></button>
-  <button class="nav-tl" data-jdi="ucty"><span class="nav-ikona" data-ikona="ui-ucty"></span><span>Účty</span></button>
+  <button class="nav-tl" data-jdi="ucty"><span class="nav-ikona" data-ikona="ui-ucty"></span><span>Majetek</span></button>
   <button class="nav-tl" data-jdi="nastaveni"><span class="nav-ikona" data-ikona="ui-vic"></span><span>Víc</span></button>
 </nav>
 
@@ -450,6 +480,16 @@
           <span>Poznámka</span>
           <input type="text" id="pole-pozn" class="pole" placeholder="např. Lidl, benzín, oběd" autocomplete="off" enterkeyhint="done">
         </label>
+
+        <label class="radek-pole radek-pole-sloupec">
+          <span>Štítek</span>
+          <input type="text" id="pole-stitek" class="pole" maxlength="30" list="seznam-stitku" placeholder="např. Chorvatsko 2027" autocomplete="off" enterkeyhint="done">
+        </label>
+
+        <div class="radek-pole" id="skupina-dluzi">
+          <input type="text" id="pole-dluzi-kdo" class="pole" maxlength="30" list="seznam-lidi" placeholder="Kdo mi vrátí část" aria-label="Kdo mi vrátí část" autocomplete="off">
+          <input type="text" id="pole-dluzi-kolik" class="pole pole-uzke" inputmode="decimal" placeholder="kolik" aria-label="Kolik mi vrátí">
+        </div>
 
         <button class="tl tl-siroke tl-radek" id="tl-polozky" style="margin-top:6px">
           <span data-ikona="ui-historie"></span> Rozepsat nákup na položky
@@ -541,7 +581,9 @@
   <button class="fotka-zavrit" id="fotka-zavrit" aria-label="Zavřít" data-ikona="ui-zavrit"></button>
 </div>
 
-<div class="hlaska" id="hlaska" hidden></div>
+<datalist id="seznam-stitku"></datalist>
+<datalist id="seznam-lidi"></datalist>
+<div class="hlaska" id="hlaska" role="status" hidden></div>
 
 <!-- ============ ZÁMEK ============ -->
 <div class="zamek" id="zamek" hidden>
@@ -563,6 +605,8 @@
 <script src="js/data.js"></script>
 <script src="js/grafy.js"></script>
 <script src="js/import.js"></script>
+<script src="js/rozbory.js"></script>
+<script src="js/prehledy.js"></script>
 <script src="js/plany.js"></script>
 <script src="js/posta.js"></script>
 <script src="js/zamek.js"></script>

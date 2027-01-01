@@ -70,7 +70,7 @@
     html += '<div class="tlacitka-radek">' +
       (cile.some(function (c) { return c.druh === 'rezerva'; }) ? '' : '<button class="tl" data-novy-plan="rezerva">+ Železná rezerva</button>') +
       '<button class="tl" data-novy-plan="dovolena">+ Dovolená</button>' +
-      '<button class="tl tl-hlavni" data-novy-plan="">+ Vlastní plán</button></div>';
+      '<button class="tl tl-hlavni" data-novy-plan="">+ Vlastní plán</button></div>' + global.FPrehledy.dluhyHtml();
     P.$('majetek-plany').innerHTML = html;
   }
 

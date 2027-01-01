@@ -82,6 +82,7 @@
       ucty: VYCHOZI_UCTY.map(function (u) { return kopie(u); }),
       rozpocty: {},
       cile: [],
+      dluhy: [],
       pravidelne: [],
       pravidla: {},
       nastaveni: { mena: 'Kč', tema: 'auto', vytvoreno: dnesISO() }
@@ -160,6 +161,7 @@
         ucty: Array.isArray(d.ucty) && d.ucty.length ? d.ucty : z.ucty,
         rozpocty: d.rozpocty && typeof d.rozpocty === 'object' ? d.rozpocty : {},
         cile: Array.isArray(d.cile) ? d.cile : [],
+        dluhy: Array.isArray(d.dluhy) ? d.dluhy : [],
         pravidelne: Array.isArray(d.pravidelne) ? d.pravidelne : [],
         pravidla: d.pravidla && typeof d.pravidla === 'object' ? d.pravidla : {},
         nastaveni: Object.assign({}, z.nastaveni, d.nastaveni || {})
@@ -880,7 +882,7 @@
       aplikace: 'Moje finance', verze: VERZE_DAT,
       zaloha: new Date().toISOString(),
       transakce: stav.transakce, kategorie: stav.kategorie, ucty: stav.ucty,
-      rozpocty: stav.rozpocty, cile: stav.cile, pravidelne: stav.pravidelne, pravidla: stav.pravidla,
+      rozpocty: stav.rozpocty, cile: stav.cile, dluhy: stav.dluhy, pravidelne: stav.pravidelne, pravidla: stav.pravidla,
       nastaveni: stav.nastaveni
     }, null, 1);
   }
@@ -952,6 +954,7 @@
     stav.ucty = Array.isArray(d.ucty) && d.ucty.length ? d.ucty : z.ucty;
     stav.rozpocty = d.rozpocty && typeof d.rozpocty === 'object' ? d.rozpocty : {};
     stav.cile = Array.isArray(d.cile) ? d.cile : [];
+    stav.dluhy = Array.isArray(d.dluhy) ? d.dluhy : [];
     stav.pravidelne = Array.isArray(d.pravidelne) ? d.pravidelne : [];
     stav.pravidla = d.pravidla && typeof d.pravidla === 'object' ? d.pravidla : {};
     stav.nastaveni = Object.assign({}, z.nastaveni, d.nastaveni || {});
@@ -1439,6 +1442,7 @@
     souhrnTydne: souhrnTydne,
     limitMesice: limitMesice,
     bezneUcty: bezneUcty,
+    klicObchodu: klicObchodu,
     investice: investice,
     vlozeno: vlozeno,
     zapisHodnotu: zapisHodnotu,

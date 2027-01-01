@@ -79,6 +79,8 @@ with sync_playwright() as p:
 
     page.goto("http://127.0.0.1:%d/index.html" % PORT)
     page.wait_for_timeout(800)
+    # volitelne karty zapnout, at se vyzkousi vsechny
+    page.evaluate("""FData.stav().nastaveni.karty = {'karta-dnesek': true, 'karta-tyden': true, 'karta-obchody': true, 'karta-predplatne': true}; FData.ulozHned()""")
     kontrola("start nabizi vypis", page.is_visible("#karta-start [data-akce='import']"))
 
     # ručně zapsaný oběd, který je ve výpisu taky (Wolt 189 Kč, o den dřív)

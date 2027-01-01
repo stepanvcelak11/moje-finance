@@ -9,6 +9,16 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 5.0 – kratší Přehled a appka, která si sama všímá**
+- **Přehled** ukazuje jen to hlavní, další karty si zapnete dole přes *Upravit, co je na Přehledu*
+- **Všimněte si**: platba stržená dvakrát, nezvykle vysoká částka, zdražené předplatné, nová pravidelná platba
+- **Do výplaty**: které pravidelné platby ještě přijdou a kolik pak zbude na den. Výplatu pozná z minulých měsíců
+- **Měsíc v kostce**: pár vět o tom, jak měsíc dopadl (prvních 10 dní na Přehledu, jinak v Grafech)
+- **Záloha** přes nabídku Sdílet (Disk, Soubory, e-mail) a připomínka po 30 dnech. Soubor zálohy není zašifrovaný
+- **Štítky** napříč kategoriemi („Chorvatsko 2027“), hromadně z Historie i s rozmezím dnů; součty jsou v Grafech pod *Rok*
+- **Kdo komu dluží** (*Majetek → Plány*) a u výdaje „kdo mi vrátí část“
+- záložka *Účty* se jmenuje **Majetek** a nahoře má součet i s investicemi; u obchodů jsou v historii iniciály
+
 **Verze 4.1 – plány a investice** (*Účty → Plány / Investice*)
 - **Plány**: cíl, termín a kolik je našetřeno (ručně, nebo podle zůstatku účtu). Appka spočítá, kolik měsíčně odkládat,
   a porovná to s tím, co vám obvykle měsíčně zbude. Umí předvyplnit rezervu na 3 měsíce výdajů
@@ -204,6 +214,8 @@ Soubory:
 | `js/data.js` | uložení dat a všechny výpočty (zůstatky, souhrny, rozpočty, export) |
 | `js/grafy.js` | grafy z HTML a SVG prvků, bez knihovny |
 | `js/import.js` | rozbor výpisu z banky (CSV, GPC), slovník obchodů, otisky proti dvojímu načtení |
+| `js/rozbory.js` | hlídač, výhled do výplaty, štítky, dluhy – výpočty |
+| `js/prehledy.js` | karty na Přehledu, záloha, štítky a dluhy – obrazovky |
 | `js/plany.js` | obrazovky Plány a Investice |
 | `js/posta.js` | rozbalení a kontrola dávky plateb z e-mailu |
 | `nastroje/` | postup čtení pošty a výroba odkazu s platbami |
@@ -215,6 +227,7 @@ Soubory:
 | `test-proklikani.py` | automatický proklik aplikace v prohlížeči (Playwright) |
 | `test-import.py` | proklik načtení výpisu z banky (85 kontrol, 16 formátů) |
 | `test-posta.py` | platby z e-mailu a výpočty pro srovnání |
+| `test-prehledy.py` | shrnutí, výhled, hlídač, záloha, štítky, dluhy |
 | `test-plany.py` | plány a investice |
 | `test_hodiny.py` | pevné datum pro testy (jiné přes `DATUM=2027-01-01`) |
 | `ukazky-vypisu/` | napodobeniny výpisů z bank pro test (`vyrob.py` je vyrobí znovu) |
@@ -243,6 +256,7 @@ python test-proklikani.py
 python test-import.py
 python test-posta.py
 python test-plany.py
+python test-prehledy.py
 ```
 
 (potřebuje `pip install playwright` a `playwright install chromium`; na konci vypíše `POTIZE: 0`).
