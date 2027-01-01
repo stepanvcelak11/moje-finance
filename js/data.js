@@ -25,6 +25,7 @@
     { id: 'k-auto', nazev: 'Auto', ikona: 'auto', typ: 'vydaj', barva: 6 },
     { id: 'k-zdravi', nazev: 'Zdraví', ikona: 'zdravi', typ: 'vydaj', barva: 7 },
     { id: 'k-zabava', nazev: 'Zábava', ikona: 'zabava', typ: 'vydaj', barva: 8 },
+    { id: 'k-elektronika', nazev: 'Elektronika', ikona: 'pocitac', typ: 'vydaj', barva: 5 },
     { id: 'k-obleceni', nazev: 'Oblečení', ikona: 'obleceni', typ: 'vydaj', barva: 1 },
     { id: 'k-domacnost', nazev: 'Domácnost', ikona: 'domacnost', typ: 'vydaj', barva: 2 },
     { id: 'k-deti', nazev: 'Děti', ikona: 'deti', typ: 'vydaj', barva: 3 },
@@ -167,7 +168,17 @@
     // starší data měla místo ikon emoji
     stav.kategorie.forEach(function (k) { k.ikona = ikonaNaKlic(k.ikona); });
     stav.ucty.forEach(function (u) { u.ikona = ikonaNaKlic(u.ikona); });
+    doplnElektroniku();
     return stav;
+  }
+
+  /** Elektronika přibyla ve 4.0 – starším datům se přidá jednou; když ji člověk smaže, zůstane smazaná. */
+  function doplnElektroniku() {
+    if (stav.nastaveni.maElektroniku) return;
+    stav.nastaveni.maElektroniku = true;
+    if (najdi(stav.kategorie, 'k-elektronika')) return;
+    var nova = VYCHOZI_KATEGORIE.filter(function (k) { return k.id === 'k-elektronika'; })[0];
+    stav.kategorie.push(kopie(nova));
   }
 
   /** Načte nešifrovaná data (režim bez zámku). */
@@ -935,6 +946,7 @@
     stav.nastaveni = Object.assign({}, z.nastaveni, d.nastaveni || {});
     stav.kategorie.forEach(function (k) { k.ikona = ikonaNaKlic(k.ikona); });
     stav.ucty.forEach(function (u) { u.ikona = ikonaNaKlic(u.ikona); });
+    doplnElektroniku();
     ulozHned();
     if (d.fotky) {
       Object.keys(d.fotky).forEach(function (id) {
@@ -951,6 +963,194 @@
 
   /* ---------- rozhraní ---------- */
 
+
+  /* ---------- 4.0: přesuny mezi vlastními účty ---------- */
+
+  /**
+   * Stejná částka odešla z jednoho účtu a do tří dnů přišla na jiný = nejspíš jen přesun.
+   * Bere jen nezařazené platby, aby se nespároval třeba oběd s penězi od kamaráda.
+   */
+  function moznePresuny() {
+    var odesle = [], dosle = [], pouzite = {}, pary = [];
+    stav.transakce.forEach(function (t) {
+      if (t.neniPresun || t.polozky) return;
+      if (t.typ === 'vydaj' && (t.kat === 'k-jine' || t.kat === 'k-sporeni')) odesle.push(t);
+      if (t.typ === 'prijem' && t.kat === 'p-jine') dosle.push(t);
+    });
+    odesle.forEach(function (o) {
+      dosle.forEach(function (d) {
+        var dni = Math.abs(zISO(o.datum) - zISO(d.datum)) / 86400000;
+        if (o.ucet !== d.ucet && Math.abs(o.castka - d.castka) < 0.005 && dni < 3.5) pary.push({ z: o, na: d, dni: dni });
+      });
+    });
+    return pary.sort(function (a, b) { return a.dni - b.dni; }).filter(function (p) {
+      if (pouzite[p.z.id] || pouzite[p.na.id]) return false;
+      return (pouzite[p.z.id] = pouzite[p.na.id] = true);
+    });
+  }
+
+  /** Z výdaje a příjmu udělá jeden převod; pamatuje si oba otisky, ať se nic nenačte znovu. */
+  function spojPresun(z, na) {
+    var t = Object.assign({}, z, { typ: 'prevod', kat: null, ucetDo: na.ucet, imp2: na.imp || null });
+    stav.transakce[indexPodleId(stav.transakce, z.id)] = t;
+    smazTransakci(na.id);
+    return t;
+  }
+
+  /* ---------- 4.0: srovnání měsíců a let, klouzavý průměr ---------- */
+
+  function poradiMesice(rok, mesic) { return rok * 12 + mesic; }
+  function poradiZData(iso) { return poradiMesice(+iso.slice(0, 4), +iso.slice(5, 7) - 1); }
+
+  /** Pořadí prvního měsíce se záznamem; starší měsíce nejsou nula, ale „nevíme“. */
+  function prvniMesic() {
+    return stav.transakce.reduce(function (a, t) { return Math.min(a, poradiZData(t.datum)); }, Infinity);
+  }
+
+  /** Součty výdajů po měsících: { pořadí měsíce: částka }, volitelně jen jedna kategorie. */
+  function vydajePoMesicich(kat) {
+    var mapa = {};
+    stav.transakce.forEach(function (t) {
+      if (t.typ !== 'vydaj') return;
+      var p = poradiZData(t.datum);
+      rozpad(t).forEach(function (kus) {
+        if (!kat || kus.kat === kat) mapa[p] = (mapa[p] || 0) + kus.castka;
+      });
+    });
+    return mapa;
+  }
+
+  /**
+   * Posledních `n` měsíců s klouzavým průměrem za `okno` měsíců.
+   * Rozběhnutý měsíc do průměru nepatří – ještě není celý a stahoval by ho dolů.
+   */
+  function mesiceSPrumerem(rok, mesic, n, okno, kat) {
+    var mapa = vydajePoMesicich(kat);
+    var prvni = prvniMesic();
+    var ted = new Date();
+    var bezi = poradiMesice(ted.getFullYear(), ted.getMonth());
+    var konec = poradiMesice(rok, mesic);
+    var pole = [];
+    for (var p = konec - n + 1; p <= konec; p++) {
+      var soucet = 0, pocet = 0;
+      for (var q = p - okno + 1; q <= p; q++) {
+        if (q < prvni || q >= bezi) continue;
+        soucet += mapa[q] || 0; pocet++;
+      }
+      pole.push({
+        rok: Math.floor(p / 12), mesic: p % 12, popis: MESICE_KRATCE[p % 12],
+        vydaje: mapa[p] || 0, prumer: pocet ? soucet / pocet : null,
+        bezi: p === bezi, znamy: p >= prvni
+      });
+    }
+    return pole;
+  }
+
+  /** Do kterého dne se měsíc počítá: běžící do dneška, hotový celý. */
+  function denKonce(rok, mesic) {
+    var d = new Date();
+    return d.getFullYear() === rok && d.getMonth() === mesic ? d.getDate() : 31;
+  }
+
+  /**
+   * Kategorie: tento měsíc × minulý × průměr tří předchozích.
+   * U běžícího měsíce se i ty starší berou jen do stejného dne.
+   */
+  function srovnaniKategorii(rok, mesic) {
+    var konec = poradiMesice(rok, mesic), doDne = denKonce(rok, mesic), prvni = prvniMesic();
+    var mapa = {}, soucet = { ted: 0, minule: 0, prumer: 0 };
+    var mesicu = Math.max(0, Math.min(3, konec - prvni));
+    stav.transakce.forEach(function (t) {
+      if (t.typ !== 'vydaj' || +t.datum.slice(8, 10) > doDne) return;
+      var odstup = konec - poradiZData(t.datum);
+      if (odstup < 0 || odstup > 3) return;
+      rozpad(t).forEach(function (kus) {
+        var z = mapa[kus.kat] || (mapa[kus.kat] = { kat: kus.kat, ted: 0, minule: 0, prumer: 0 });
+        if (odstup === 0) { z.ted += kus.castka; soucet.ted += kus.castka; }
+        if (odstup === 1) { z.minule += kus.castka; soucet.minule += kus.castka; }
+        if (odstup >= 1) { z.prumer += kus.castka / mesicu; soucet.prumer += kus.castka / mesicu; }
+      });
+    });
+    return { doDne: doDne, mesicu: mesicu, soucet: soucet, kategorie: popisKategorie(mapa, 'prumer') };
+  }
+
+  function popisKategorie(mapa, druhy) {
+    return Object.keys(mapa).map(function (id) {
+      var k = kategorie(id), z = mapa[id];
+      z.nazev = k.nazev; z.ikona = k.ikona; z.barva = k.barva;
+      return z;
+    }).sort(function (a, b) { return b.ted - a.ted || b[druhy] - a[druhy]; });
+  }
+
+  /** Odhad celého běžícího měsíce: co je utraceno + kolik po tomhle dni obvykle ještě odejde. */
+  function odhadMesice(rok, mesic) {
+    var d = new Date();
+    if (d.getFullYear() !== rok || d.getMonth() !== mesic) return null;
+    var konec = poradiMesice(rok, mesic);
+    var mesicu = Math.min(3, konec - prvniMesic());
+    if (!(mesicu >= 1)) return null;
+    var ted = 0, zbytek = 0;
+    stav.transakce.forEach(function (t) {
+      if (t.typ !== 'vydaj') return;
+      var odstup = konec - poradiZData(t.datum);
+      if (odstup === 0) ted += t.castka;
+      else if (odstup >= 1 && odstup <= mesicu && +t.datum.slice(8, 10) > d.getDate()) zbytek += t.castka;
+    });
+    return ted + zbytek / mesicu;
+  }
+
+  /** Rok proti předchozímu. Běžící rok se srovnává jen se stejně dlouhým kusem loňska. */
+  function srovnaniLet(rok) {
+    var d = new Date(), bezi = d.getFullYear() === rok;
+    var hranice = bezi ? dnesISO().slice(5) : '12-31';
+    var mesice = MESICE_KRATCE.map(function (p, i) { return { mesic: i, popis: p, ted: 0, loni: 0 }; });
+    var mapa = {}, v = { rok: rok, bezi: bezi, mesice: mesice, ted: 0, loni: 0, loniCely: 0, prijmy: 0 };
+    stav.transakce.forEach(function (t) {
+      var r = +t.datum.slice(0, 4), m = +t.datum.slice(5, 7) - 1;
+      if (r !== rok && r !== rok - 1) return;
+      if (t.typ === 'prijem' && r === rok) v.prijmy += t.castka;
+      if (t.typ !== 'vydaj') return;
+      var stejne = t.datum.slice(5) <= hranice;
+      if (r === rok) { mesice[m].ted += t.castka; v.ted += t.castka; }
+      else { mesice[m].loni += t.castka; v.loniCely += t.castka; if (stejne) v.loni += t.castka; }
+      if (r !== rok && !stejne) return;
+      rozpad(t).forEach(function (kus) {
+        var z = mapa[kus.kat] || (mapa[kus.kat] = { kat: kus.kat, ted: 0, loni: 0 });
+        z[r === rok ? 'ted' : 'loni'] += kus.castka;
+      });
+    });
+    v.kategorie = popisKategorie(mapa, 'loni');
+    // průměr jen z hotových měsíců, ve kterých už se zapisovalo
+    var od = Math.max(prvniMesic(), rok * 12);
+    var po = bezi ? rok * 12 + d.getMonth() : rok * 12 + 12;
+    var n = Math.max(0, po - od), suma = 0;
+    for (var p = od; p < po; p++) suma += mesice[p - rok * 12].ted;
+    v.prumer = n ? suma / n : null;
+    return v;
+  }
+
+  /** Všechny roky, ve kterých jsou výdaje. */
+  function roky() {
+    var mapa = {};
+    stav.transakce.forEach(function (t) {
+      if (t.typ === 'vydaj') { var r = +t.datum.slice(0, 4); mapa[r] = (mapa[r] || 0) + t.castka; }
+    });
+    return Object.keys(mapa).map(function (r) { return { rok: +r, vydaje: mapa[r] }; })
+      .sort(function (a, b) { return b.rok - a.rok; });
+  }
+
+  /** Ke každému dni měsíce průměrná denní útrata za 7 dní, které jím končí. */
+  function klouzavyTyden(rok, mesic) {
+    var mapa = {};
+    stav.transakce.forEach(function (t) { if (t.typ === 'vydaj') mapa[t.datum] = (mapa[t.datum] || 0) + t.castka; });
+    var dni = Math.min(denKonce(rok, mesic), new Date(rok, mesic + 1, 0).getDate()), pole = [];
+    for (var d = 1; d <= dni; d++) {
+      var s = 0;
+      for (var i = 0; i < 7; i++) s += mapa[naISO(new Date(rok, mesic, d - i))] || 0;
+      pole.push(s / 7);
+    }
+    return pole;
+  }
 
   /* ---------- 3.0: limit na den, série, týden v kostce ---------- */
 
@@ -1098,6 +1298,14 @@
     souhrnDnes: souhrnDnes,
     souhrnTydne: souhrnTydne,
     limitMesice: limitMesice,
+    moznePresuny: moznePresuny,
+    spojPresun: spojPresun,
+    mesiceSPrumerem: mesiceSPrumerem,
+    srovnaniKategorii: srovnaniKategorii,
+    odhadMesice: odhadMesice,
+    srovnaniLet: srovnaniLet,
+    roky: roky,
+    klouzavyTyden: klouzavyTyden,
     naDnes: naDnes,
     serie: serie,
     uzavriDen: uzavriDen,

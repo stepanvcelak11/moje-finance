@@ -523,6 +523,7 @@
       'pneu servis autoservis stk dalnicni myčka mycka'],
     ['k-zabava', 'netflix spotify hbo max disney youtube apple com bill steam playstation xbox ' +
       'nintendo cinema city kino divadlo ticketportal ticketmaster goout vstupenky'],
+    ['k-elektronika', 'datart mironet czc electroworld okay smarty istyle'],
     ['k-domacnost', 'dm drogerie rossmann teta ikea hornbach obi bauhaus mountfield jysk ' +
       'kika xxxlutz tedi pepco action'],
     ['k-obleceni', 'zara h m hm reserved primark deichmann ccc about you zalando vinted ' +

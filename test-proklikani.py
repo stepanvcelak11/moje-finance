@@ -8,6 +8,7 @@ Na konci vypise POTIZE: 0, kdyz je vsechno v poradku.
 """
 import sys, io, os, http.server, socketserver, threading, functools
 from playwright.sync_api import sync_playwright
+import test_hodiny
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = 8777
@@ -65,6 +66,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True,
                         is_mobile=True, device_scale_factor=2, locale="cs-CZ")
+    test_hodiny.nastav(ctx)
     page = ctx.new_page()
     page.on("console", lambda m: chyby.append(m.type + ": " + m.text) if m.type in ("error", "warning") else None)
     page.on("pageerror", lambda e: chyby.append("pageerror: " + str(e)))
@@ -318,6 +320,7 @@ with sync_playwright() as p:
     page.click(".nav-tl[data-jdi='prehled']"); page.wait_for_timeout(300)
     page.click("[data-jdi='grafy']"); page.wait_for_timeout(500)
     kontrola("obrazovka grafu", page.is_visible("#pohled-grafy"))
+    page.click("#dalsi-grafy summary"); page.wait_for_timeout(200)
     for cast, popis in (("#graf-dny .den-bar", "utrata den po dni"),
                         ("#graf-kumulativne .cara-ted", "narustajici utrata"),
                         ("#graf-tyden .tyden-bar", "dny v tydnu"),

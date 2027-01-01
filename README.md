@@ -9,6 +9,20 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 4.0 – platby z e-mailu a srovnání měsíců a let**
+- **Platby z e-mailu**: banky posílají oznámení na e-mail, Claude je jednou za měsíc přečte, roztřídí a pošle odkaz.
+  Appka platby ukáže, nejisté nahoře, a zapíše je jedním tlačítkem. Nákup z Alzy a podobných obchodů rozepíše
+  na položky podle e-mailu s objednávkou. Postup je v `nastroje/POSTA.md`
+- platby jsou v části odkazu za `#`, kterou prohlížeč na server neposílá; nic se nezapíše bez potvrzení
+  a stejná platba se nezapíše dvakrát
+- když odkaz otevře prohlížeč místo appky na ploše: zkopírovat a **Víc → Platby z e-mailu**
+- **Grafy** mají přepínač **Měsíc / Rok**: 12 měsíců s **klouzavým průměrem** (3, 6, 12 měsíců, i pro jednu kategorii),
+  co se změnilo po kategoriích, odhad konce měsíce, rok proti roku
+- rozběhnutý měsíc i rok se srovnává jen se stejně dlouhým kusem minulého a do průměru nevstupuje
+- **přesuny mezi vlastními účty** nejsou výdaj ani příjem. Když stejná částka odejde z jednoho účtu a do tří dnů
+  přijde na druhý, appka na Přehledu nabídne sloučení; u načítané platby jde přesun vybrat i ručně
+- nová kategorie **Elektronika**
+
 **Verze 3.0 – aby se appka opravdu používala**
 - hlavní číslo je **kolik můžete dnes utratit** (z měsíčního limitu, nebo z příjmů): co neutratíte,
   přelije se do dalších dnů, co přetáhnete, zítřejší příděl sám zmenší. Pod tím ukazatel měsíce
@@ -80,7 +94,9 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 - klepnutím na záznam se otevře úprava i mazání
 
 **Grafy** (z Přehledu tlačítkem *Grafy →*, nebo z *Víc*)
-- posledních 6 měsíců vedle sebe (příjmy × výdaje), klepnutím na sloupec se vypíšou čísla
+- 12 měsíců výdajů s klouzavým průměrem, klepnutím na sloupec se vypíšou čísla
+- kategorie proti průměru nebo minulému měsíci; rok proti roku
+- příjmy × výdaje za 6 měsíců a další pohledy pod *Další grafy*
 - útrata den po dni s vyznačeným dneškem a průměrem
 - narůstající útrata proti stejné části minulého měsíce
 - ve který den v týdnu utrácíte nejvíc
@@ -180,6 +196,8 @@ Soubory:
 | `js/data.js` | uložení dat a všechny výpočty (zůstatky, souhrny, rozpočty, export) |
 | `js/grafy.js` | grafy z HTML a SVG prvků, bez knihovny |
 | `js/import.js` | rozbor výpisu z banky (CSV, GPC), slovník obchodů, otisky proti dvojímu načtení |
+| `js/posta.js` | rozbalení a kontrola dávky plateb z e-mailu |
+| `nastroje/` | postup čtení pošty a výroba odkazu s platbami |
 | `js/ikony.js` | vektorové ikony (sada Lucide, licence ISC – viz `LICENCE-IKONY.txt`) |
 | `js/zamek.js` | PIN, biometrika, šifrování a obrazovka zámku |
 | `js/app.js` | obrazovky, formuláře, obsluha klepnutí |
@@ -187,6 +205,8 @@ Soubory:
 | `ikony/` | ikony aplikace |
 | `test-proklikani.py` | automatický proklik aplikace v prohlížeči (Playwright) |
 | `test-import.py` | proklik načtení výpisu z banky (85 kontrol, 16 formátů) |
+| `test-posta.py` | platby z e-mailu a výpočty pro srovnání |
+| `test_hodiny.py` | pevné datum pro testy (jiné přes `DATUM=2027-01-01`) |
 | `ukazky-vypisu/` | napodobeniny výpisů z bank pro test (`vyrob.py` je vyrobí znovu) |
 
 ⚠ **Po každé úpravě zvedněte `VERZE` v `sw.js`** (`moje-finance-v1` → `v2` → …),
@@ -211,6 +231,7 @@ Po vlastních úpravách si totéž pustíte znovu:
 ```
 python test-proklikani.py
 python test-import.py
+python test-posta.py
 ```
 
 (potřebuje `pip install playwright` a `playwright install chromium`; na konci vypíše `POTIZE: 0`).

@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '3.0';
+  var VERZE = '4.0';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -155,17 +155,31 @@
   }
 
   function aktualizujHlavicku() {
-    $('mesic-nazev').textContent = D.MESICE[mesic] + ' ' + rok;
     var dnes = new Date();
+    if (jeRokVGrafech()) {
+      $('mesic-nazev').textContent = 'Rok ' + rok;
+      $('mesic-vpred').style.opacity = rok >= dnes.getFullYear() ? '.3' : '1';
+      return;
+    }
+    $('mesic-nazev').textContent = D.MESICE[mesic] + ' ' + rok;
     var budouci = (rok > dnes.getFullYear()) ||
       (rok === dnes.getFullYear() && mesic >= dnes.getMonth());
     $('mesic-vpred').style.opacity = budouci ? '.3' : '1';
   }
 
   function posunMesic(o) {
+    if (jeRokVGrafech()) {
+      var ted = new Date();
+      if (o > 0 && rok >= ted.getFullYear()) return;
+      rok += o;
+      if (rok === ted.getFullYear()) mesic = Math.min(mesic, ted.getMonth());
+      grafy.rokMesic = null;
+      vykresli();
+      return;
+    }
     var d = new Date(rok, mesic + o, 1);
     rok = d.getFullYear(); mesic = d.getMonth();
-    mesicVGrafu = 5;
+    mesicVGrafu = 5; grafy.aktivni = 11;
     vykresli();
   }
 
@@ -174,6 +188,7 @@
      ================================================================= */
 
   function vykresliPrehled() {
+    vykresliPresuny();
     var s = D.stav();
     var vMesici = D.vMesici(rok, mesic);
     var souhrn = D.souhrn(vMesici);
@@ -469,8 +484,9 @@
     var el = $('karta-import');
     if (!n.posledniImport) { el.hidden = true; return; }
     var dni = Math.floor((D.zISO(D.dnesISO()) - D.zISO(n.posledniImport)) / DEN_MS);
-    el.hidden = dni < 7;
-    if (dni >= 7) {
+    var strop = n.posledniPosta ? 40 : 7;   // z e-mailu to chodí měsíčně samo
+    el.hidden = dni < strop;
+    if (dni >= strop) {
       $('import-pripominka').innerHTML = 'Od posledního výpisu z banky uběhlo <b>' + dni + ' ' +
         tvarDni(dni) + '</b>.';
     }
@@ -733,6 +749,8 @@
     $('tl-limit').textContent = nn.mesicniLimit ? 'Změnit' : 'Nastavit';
     $('pole-pripominka').value = nn.pripominka || '20:00';
     $('pole-rovnou').checked = !!nn.rovnouZapis;
+    $('stav-posty').textContent = nn.posledniPosta
+      ? 'Naposledy zapsáno: ' + D.popisDne(nn.posledniPosta).split(' · ')[0].toLowerCase() : 'Zatím nic nepřišlo.';
     var s = D.stav();
 
     // rozpočty
@@ -1277,19 +1295,128 @@
      GRAFY
      ================================================================= */
 
+  /** Co je na obrazovce Grafy zrovna vybrané. */
+  var grafy = { rezim: 'mesic', okno: 3, kat: '', proti: 'prumer', aktivni: 11, rokMesic: null };
+
+  function jeRokVGrafech() { return pohled === 'grafy' && grafy.rezim === 'rok'; }
+
+  function dlazdiceCisla(popis, cislo, pod) {
+    return '<div class="cislo-dl"><span>' + esc(popis) + '</span><b>' + esc(cislo) + '</b><i>' + (pod || '') + '</i></div>';
+  }
+
+  /** „o 1 200 Kč víc“ – rozdíl slovy. */
+  function rozdilSlovy(r) {
+    r = Math.round(r);
+    return r === 0 ? 'stejně' : 'o ' + esc(kc(Math.abs(r))) + (r > 0 ? ' víc' : ' míň');
+  }
+
   function vykresliGrafy() {
+    vse('#prepinac-grafu button').forEach(function (b) {
+      b.classList.toggle('prep-akt', b.getAttribute('data-grafy') === grafy.rezim);
+    });
+    $('grafy-mesic').hidden = grafy.rezim !== 'mesic';
+    $('grafy-rok').hidden = grafy.rezim !== 'rok';
+    if (grafy.rezim === 'rok') vykresliGrafyRoku(); else vykresliGrafyMesice();
+  }
+
+  function vykresliKlouzavy() {
+    var katy = D.kategorieTypu('vydaj');
+    if (grafy.kat && !D.najdi(katy, grafy.kat)) grafy.kat = '';
+    $('grafy-kat').innerHTML = '<option value="">Všechny výdaje</option>' + katy.map(function (k) {
+      return '<option value="' + esc(k.id) + '"' + (k.id === grafy.kat ? ' selected' : '') + '>' + esc(k.nazev) + '</option>';
+    }).join('');
+    vse('#chipy-okno .chip').forEach(function (b) {
+      b.classList.toggle('chip-akt', Number(b.getAttribute('data-okno')) === grafy.okno);
+    });
+    var m = D.mesiceSPrumerem(rok, mesic, 12, grafy.okno, grafy.kat);
+    $('graf-klouzavy').innerHTML = G.mesiceKlouzave(m, grafy.aktivni, grafy.okno, kc);
+    var a = m[grafy.aktivni];
+    $('klouzavy-cteni').innerHTML = '<b>' + D.MESICE[a.mesic] + ' ' + a.rok + (a.bezi ? ' (zatím)' : '') + ': ' +
+      esc(kc(Math.round(a.vydaje))) + '</b>' + (a.prumer === null ? '<br>průměr ještě není z čeho počítat'
+        : '<br>klouzavý průměr ' + esc(kc(Math.round(a.prumer))) +
+          (a.bezi ? '' : ', tedy ' + rozdilSlovy(a.vydaje - a.prumer)));
+    $('klouzavy-tabulka').innerHTML = '<table><tr><th>Měsíc</th><th>Výdaje</th><th>Průměr</th></tr>' +
+      m.slice().reverse().filter(function (x) { return x.znamy; }).map(function (x) {
+        return '<tr><td>' + D.MESICE[x.mesic] + ' ' + x.rok + '</td><td>' + esc(kc(Math.round(x.vydaje))) + '</td><td>' +
+          (x.prumer === null ? '–' : esc(kc(Math.round(x.prumer)))) + '</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  function vykresliGrafyRoku() {
+    var v = D.srovnaniLet(rok);
+    var maLoni = v.loniCely > 0;
+    var dnes = new Date();
+    if (grafy.rokMesic === null) {
+      grafy.rokMesic = v.bezi ? dnes.getMonth()
+        : v.mesice.reduce(function (a, m, i) { return m.ted > v.mesice[a].ted ? i : a; }, 0);
+    }
+    $('rok-cisla').innerHTML =
+      dlazdiceCisla(v.bezi ? 'Letos zatím' : 'Utraceno ' + rok, kc(Math.round(v.ted)),
+        maLoni ? rozdilSlovy(v.ted - v.loni) + ' než ' + (v.bezi ? 'loni touhle dobou' : 'rok ' + (rok - 1)) : '') +
+      dlazdiceCisla('Průměrný měsíc', v.prumer === null ? '–' : kc(Math.round(v.prumer)),
+        v.prumer === null ? 'zatím není celý měsíc' : 'z celých měsíců') +
+      dlazdiceCisla('Příjmy', kc(Math.round(v.prijmy)),
+        v.prijmy ? (v.prijmy >= v.ted ? 'zbylo ' : 'chybělo ') + esc(kc(Math.round(Math.abs(v.prijmy - v.ted)))) : '');
+    $('rok-nadpis').textContent = rok + ' proti ' + (rok - 1);
+    $('graf-roky').innerHTML = G.rokyVedleSebe(v, grafy.rokMesic, kc);
+    var m = v.mesice[grafy.rokMesic];
+    $('rok-cteni').innerHTML = '<b>' + D.MESICE[m.mesic] + ': ' + esc(kc(Math.round(m.ted))) + '</b><br>' +
+      (m.loni ? 'v roce ' + (rok - 1) + ' ' + esc(kc(Math.round(m.loni))) +
+        (v.bezi && m.mesic >= dnes.getMonth() ? ' za celý měsíc' : ', tedy ' + rozdilSlovy(m.ted - m.loni))
+        : 'z roku ' + (rok - 1) + ' tu nic není');
+    $('rok-tabulka').innerHTML = '<table><tr><th>Měsíc</th><th>' + (rok - 1) + '</th><th>' + rok + '</th></tr>' +
+      v.mesice.map(function (x) {
+        return '<tr><td>' + D.MESICE[x.mesic] + '</td><td>' + (x.loni ? esc(kc(Math.round(x.loni))) : '–') + '</td><td>' +
+          (x.ted ? esc(kc(Math.round(x.ted))) : '–') + '</td></tr>';
+      }).join('') + '</table>';
+    $('rok-popis').textContent = !v.kategorie.length ? 'V těchhle dvou letech nejsou žádné výdaje.'
+      : (!maLoni ? 'Z roku ' + (rok - 1) + ' tu nic není, takže zatím není s čím srovnávat.'
+        : 'Barevně ' + rok + ', šedě ' + (rok - 1) + (v.bezi ? ' do stejného dne.' : '.'));
+    $('graf-rok-kat').innerHTML = G.srovnaniRadky(v.kategorie, 'loni', kc);
+    var roky = D.roky();
+    $('karta-vsechny-roky').hidden = roky.length < 2;
+    $('vsechny-roky').innerHTML = '<table class="tab-roky">' + roky.map(function (r) {
+      return '<tr><td>' + r.rok + '</td><td>' + esc(kc(Math.round(r.vydaje))) + '</td></tr>';
+    }).join('') + '</table>';
+  }
+
+  function vykresliGrafyMesice() {
     var vM = D.vMesici(rok, mesic);
     var dnes = new Date();
     var jeAktualni = (dnes.getFullYear() === rok && dnes.getMonth() === mesic);
     var poslDen = new Date(rok, mesic + 1, 0).getDate();
     var doDne = jeAktualni ? dnes.getDate() : poslDen;
 
+    // čísla nahoře
+    var sr = D.srovnaniKategorii(rok, mesic), odhad = D.odhadMesice(rok, mesic);
+    var proKolik = jeAktualni ? ' k ' + sr.doDne + '. dni' : '';
+    $('grafy-cisla').innerHTML =
+      dlazdiceCisla('Utraceno', kc(Math.round(sr.soucet.ted)), jeAktualni ? 'zatím tento měsíc' : 'za celý měsíc') +
+      dlazdiceCisla('Obvykle' + proKolik, sr.mesicu ? kc(Math.round(sr.soucet.prumer)) : '–',
+        sr.mesicu ? 'jste ' + rozdilSlovy(sr.soucet.ted - sr.soucet.prumer) : 'zatím není s čím srovnat') +
+      (jeAktualni
+        ? dlazdiceCisla('Odhad na konci', odhad === null ? '–' : kc(Math.round(odhad)),
+          odhad === null ? 'po prvním celém měsíci' : 'podle minulých měsíců')
+        : dlazdiceCisla('Měsíc předtím', kc(Math.round(sr.soucet.minule)), rozdilSlovy(sr.soucet.ted - sr.soucet.minule)));
+
+    vykresliKlouzavy();
+
+    vse('#chipy-proti .chip').forEach(function (b) {
+      b.classList.toggle('chip-akt', b.getAttribute('data-proti') === grafy.proti);
+    });
+    $('srovnani-popis').textContent = !sr.kategorie.length ? 'Zatím tu nejsou žádné výdaje.'
+      : (!sr.mesicu ? 'Srovnání se objeví, až budou zapsané aspoň dva měsíce.'
+        : 'Barevně tento měsíc, šedě ' + (grafy.proti === 'prumer'
+          ? 'průměr ' + (sr.mesicu === 1 ? 'předchozího měsíce' : sr.mesicu + ' předchozích měsíců') : 'minulý měsíc') +
+          (jeAktualni ? ', obojí do ' + sr.doDne + '. dne.' : '.'));
+    $('graf-srovnani').innerHTML = G.srovnaniRadky(sr.kategorie, grafy.proti, kc);
+
     var mesice = D.poslednichMesicu(rok, mesic, 6);
     $('graf-mesice').innerHTML = G.grafMesicu(mesice, mesicVGrafu);
     ctiMesic(mesice, mesicVGrafu);
 
     $('graf-dny').innerHTML = G.sloupceDnu(D.dennitrata(rok, mesic),
-      jeAktualni ? dnes.getDate() : 0, kc);
+      jeAktualni ? dnes.getDate() : 0, kc, D.klouzavyTyden(rok, mesic));
     $('graf-kumulativne').innerHTML = G.caraKumulativne(D.kumulativne(rok, mesic), doDne, kc);
     $('graf-tyden').innerHTML = G.sloupceTydne(D.podleDneVTydnu(rok, mesic), kc);
     $('graf-zustatek').innerHTML = G.caraZustatku(D.zustatkyMesicu(rok, mesic, 12), kc);
@@ -1693,6 +1820,67 @@
     $('d-ukazka').value = text;
   }
 
+  /**
+   * Je záznam `t` tatáž platba jako načítaný pohyb `p` na účtu `ucet`?
+   * U převodu stačí, že sedí jeho strana. `cizi(t)` říká, že záznam nepochází ze stejného zdroje.
+   */
+  function jeStejnaPlatba(t, p, ucet, ucetNa, cizi) {
+    if (Math.abs(t.castka - p.suma) > 0.01 || Math.abs(D.zISO(t.datum) - D.zISO(p.datum)) > 3 * DEN_MS) return false;
+    if (p.typ === 'prijem') {
+      return t.typ === 'prevod' ? t.ucetDo === ucet && !t.imp2 : t.typ === 'prijem' && t.ucet === ucet && cizi(t);
+    }
+    if (t.ucet !== ucet || !cizi(t)) return false;
+    return t.typ === 'vydaj' || (t.typ === 'prevod' && (!ucetNa || t.ucetDo === ucetNa));
+  }
+
+  /** Karta na přehledu: výdaj a příjem, které jsou nejspíš jen přesun mezi účty. */
+  function vykresliPresuny() {
+    var pary = D.moznePresuny();
+    $('karta-presuny').hidden = !pary.length;
+    $('tl-presuny-vse').hidden = pary.length < 2;
+    $('seznam-presunu').innerHTML = pary.slice(0, 20).map(function (p) {
+      return '<div class="presun"><span><b>' + esc(kc(p.z.castka)) + '</b><i>' + esc(D.ucet(p.z.ucet).nazev) + ' → ' +
+        esc(D.ucet(p.na.ucet).nazev) + ' · ' + esc(D.popisDne(p.z.datum).split(' · ')[0]) + '</i></span>' +
+        '<button class="tl tl-male" data-presun-ne="' + esc(p.z.id) + '">Ne</button>' +
+        '<button class="tl tl-male tl-hlavni" data-presun-ano="' + esc(p.z.id) + '">Ano</button></div>';
+    }).join('');
+  }
+
+  function vyresPresuny(pary, ano) {
+    var puvodni = [];
+    pary.forEach(function (p) {
+      puvodni.push(p);
+      if (ano) D.spojPresun(p.z, p.na);
+      else { p.z.neniPresun = true; p.na.neniPresun = true; }
+    });
+    D.ulozHned();
+    vykresli();
+    hlaska(ano ? 'Zapsáno jako přesun.' : 'Nechávám jako výdaj a příjem.', {
+      popis: 'Zpět', fn: function () {
+        var s = D.stav();
+        puvodni.forEach(function (p) {
+          delete p.z.neniPresun; delete p.na.neniPresun;
+          if (!ano) return;
+          s.transakce = s.transakce.filter(function (t) { return t.id !== p.z.id; });
+          s.transakce.push(p.z, p.na);
+        });
+        D.ulozHned(); vykresli();
+      }
+    });
+  }
+
+  /** Vlastní účty, kam nebo odkud mohl jít přesun. */
+  function jineUcty(ucet) {
+    return D.stav().ucty.filter(function (u) { return u.id !== ucet && u.ikona !== 'hotovost'; });
+  }
+
+  /** Strany převodu. U příchozí platby patří otisk do `imp2`, `imp` je vždy strana, odkud peníze odešly. */
+  function poliPresunu(p, ucet, druhy) {
+    return p.typ === 'prijem'
+      ? { typ: 'prevod', kat: null, ucet: druhy, ucetDo: ucet, imp: null, imp2: p.otisk }
+      : { typ: 'prevod', kat: null, ucet: ucet, ucetDo: druhy, imp: p.otisk };
+  }
+
   function zpracujImport() {
     var FI = global.FImport;
     var s = D.stav();
@@ -1710,23 +1898,18 @@
 
     // co už v appce je: stejný otisk = stejný řádek ze staršího výpisu
     var zname = {};
-    s.transakce.forEach(function (t) { if (t.imp) zname[t.imp] = true; });
-    // a co jste možná zapsali ručně: stejná částka ±3 dny na stejném účtu
-    var rucni = s.transakce.filter(function (t) { return !t.imp && t.ucet === imp.ucet && t.typ !== 'prevod'; });
+    s.transakce.forEach(function (t) { if (t.imp) zname[t.imp] = true; if (t.imp2) zname[t.imp2] = true; });
+    // a co jste možná zapsali ručně nebo z e-mailu: stejná částka ±3 dny na stejném účtu
     var pouzite = {};
     r.pohyby.forEach(function (p) {
       p.uz = !!zname[p.otisk];
       p.vybrano = !p.uz;
       p.mozna = null;
-      if (p.uz || p.prevod) return;
-      for (var i = 0; i < rucni.length; i++) {
-        var t = rucni[i];
-        if (pouzite[t.id] || t.typ !== p.typ || Math.abs(t.castka - p.suma) > 0.01) continue;
-        if (Math.abs(D.zISO(t.datum) - D.zISO(p.datum)) > 3 * DEN_MS) continue;
-        pouzite[t.id] = true;
-        p.mozna = t; p.vybrano = false;
-        break;
-      }
+      if (p.uz) return;
+      var t = s.transakce.filter(function (x) {
+        return !pouzite[x.id] && jeStejnaPlatba(x, p, imp.ucet, null, function (q) { return !q.imp || zPosty(q); });
+      })[0];
+      if (t) { pouzite[t.id] = true; p.mozna = t; p.vybrano = false; }
     });
     r.pohyby.sort(function (a, b) { return a.datum < b.datum ? 1 : (a.datum > b.datum ? -1 : 0); });
     imp.pohyby = r.pohyby;
@@ -1734,22 +1917,24 @@
   }
 
   function potrebujePomoc(p) {
-    return !p.prevod && !p.zdrojKat && !p.rucne;
+    return !p.prevod && !p.presun && !p.zdrojKat && !p.rucne;
   }
 
   function radekImportu(p, i) {
     var zn = p.typ === 'prijem' ? 'prijem' : 'vydaj';
     var katHtml;
-    if (p.prevod) {
+    if (p.presun) {
+      katHtml = ik('ui-prevod') + '<span>' + (p.typ === 'prijem' ? 'Přesun z: ' : 'Přesun → ') + esc(D.ucet(p.presun).nazev) + '</span>';
+    } else if (p.prevod) {
       var h = uctyHotovosti();
       katHtml = ik('ui-prevod') + '<span>Výběr → ' + esc(h ? h.nazev : 'hotovost') + '</span>';
     } else {
       var k = D.kategorie(p.kat);
       katHtml = ik(k.ikona) + '<span>' + esc(p.kat ? k.nazev : 'Vybrat kategorii') + '</span>';
     }
-    var barva = p.prevod ? 'var(--ink-3)' : G.barva(D.kategorie(p.kat).barva);
+    var barva = p.prevod || p.presun ? 'var(--ink-3)' : G.barva(D.kategorie(p.kat).barva);
     var pod = D.popisDne(p.datum).split(' · ')[0];
-    if (p.mozna) pod += ' · už zapsáno ručně' + (p.mozna.pozn ? ' („' + esc(p.mozna.pozn) + '“)' : '') + '?';
+    if (p.mozna) pod += (zPosty(p.mozna) ? ' · už zapsáno z e-mailu' : ' · už zapsáno ručně') + (p.mozna.pozn ? ' („' + esc(p.mozna.pozn) + '“)' : '') + '?';
     return '<div class="imp-radek' + (p.vybrano ? '' : ' vypnuto') + '">' +
       '<button class="imp-check" data-impprepni="' + i + '" aria-label="Zapsat tento pohyb">' +
         (p.vybrano ? ik('ui-ok') : '') + '</button>' +
@@ -1822,7 +2007,7 @@
         '<div class="skupina-karta">' + hotove.join('') + '</div>';
     }
     if (mozna.length) {
-      html += '<div class="den-nadpis"><span>Možná už zapsané ručně (' + mozna.length + ')</span></div>' +
+      html += '<div class="den-nadpis"><span>Možná už zapsané (' + mozna.length + ')</span></div>' +
         '<p class="napoveda imp-rada">Tyhle se nezapíšou, dokud je nezaškrtnete.</p>' +
         '<div class="skupina-karta">' + mozna.join('') + '</div>';
     }
@@ -1853,12 +2038,16 @@
       titulek: 'Kam to patří?',
       telo: '<p><b>' + esc(p.popis) + '</b> · ' + esc(cislo(p.suma)) + ' ' + esc(mena()) + '</p>' +
         '<div class="kat-mrizka">' + D.kategoriePodlePouziti(p.typ).map(function (k) {
-          return '<button class="kat-tl' + (!p.prevod && k.id === p.kat ? ' vybrano' : '') +
+          return '<button class="kat-tl' + (!p.prevod && !p.presun && k.id === p.kat ? ' vybrano' : '') +
             '" data-impvyber="' + esc(k.id) + '" style="--kat-barva:' + G.barva(k.barva) + '">' +
             ik(k.ikona) + '<span>' + esc(k.nazev) + '</span></button>';
         }).join('') + '</div>' +
         (hotovost ? '<button class="tl tl-siroke tl-radek" style="margin-top:0" data-impvyber="__prevod">' +
-          ik('ui-prevod') + ' Výběr hotovosti → ' + esc(hotovost.nazev) + '</button>' : ''),
+          ik('ui-prevod') + ' Výběr hotovosti → ' + esc(hotovost.nazev) + '</button>' : '') +
+        jineUcty(imp.ucet).map(function (u) {
+          return '<button class="tl tl-siroke tl-radek" data-impvyber="__ucet:' + esc(u.id) + '">' + ik('ui-prevod') +
+            (p.typ === 'prijem' ? ' Přesun z mého účtu: ' : ' Přesun na můj účet: ') + esc(u.nazev) + '</button>';
+        }).join(''),
       ano: 'Zavřít', bezZruseni: true
     });
   }
@@ -1866,15 +2055,17 @@
   function nastavKategoriiImportu(i, kat) {
     var p = imp.pohyby[i];
     var prevod = kat === '__prevod';
+    var presun = kat.indexOf('__ucet:') === 0 ? kat.slice(7) : null;
     function prirad(x) {
       x.prevod = prevod;
-      x.kat = prevod ? null : kat;
+      x.presun = presun;
+      x.kat = prevod || presun ? null : kat;
       x.rucne = true;
       if (!x.uz && !x.mozna) x.vybrano = true;
     }
     prirad(p);
     var dalsi = 0;
-    if (p.klic) {
+    if (p.klic && !presun) {   // přesun platí jen pro tuhle platbu, stejné jméno může mít i jiná
       if (!prevod) imp.nauceno[p.klic] = kat;
       imp.pohyby.forEach(function (x) {
         if (x === p || x.rucne || x.klic !== p.klic || x.typ !== p.typ) return;
@@ -1894,7 +2085,7 @@
     if (!vybrane.length) return;
     vybrane.forEach(function (p) {
       var prevod = p.prevod && hotovost;
-      D.pridejTransakci({
+      D.pridejTransakci(Object.assign({
         datum: p.datum, castka: p.suma,
         typ: prevod ? 'prevod' : p.typ,
         kat: prevod ? null : p.kat,
@@ -1903,7 +2094,7 @@
         pozn: p.popis,
         imp: p.otisk,
         klic: p.klic || null
-      });
+      }, p.presun && p.presun !== imp.ucet ? poliPresunu(p, imp.ucet, p.presun) : {}));
     });
     Object.keys(imp.nauceno).forEach(function (k) { s.pravidla[k] = imp.nauceno[k]; });
     s.nastaveni.posledniImport = D.dnesISO();
@@ -2400,6 +2591,47 @@
     zapojImport();
 
     // grafy
+    naSlys($('prepinac-grafu'), 'click', function (e) {
+      var b = e.target.closest('[data-grafy]');
+      if (!b) return;
+      grafy.rezim = b.getAttribute('data-grafy');
+      grafy.rokMesic = null;
+      vykresli();
+    });
+    naSlys($('chipy-okno'), 'click', function (e) {
+      var b = e.target.closest('[data-okno]');
+      if (b) { grafy.okno = Number(b.getAttribute('data-okno')); vykresliKlouzavy(); }
+    });
+    naSlys($('grafy-kat'), 'change', function () { grafy.kat = this.value; vykresliKlouzavy(); });
+    naSlys($('graf-klouzavy'), 'click', function (e) {
+      var b = e.target.closest('[data-mk]');
+      if (b) { grafy.aktivni = Number(b.getAttribute('data-mk')); vykresliKlouzavy(); }
+    });
+    naSlys($('chipy-proti'), 'click', function (e) {
+      var b = e.target.closest('[data-proti]');
+      if (b) { grafy.proti = b.getAttribute('data-proti'); vykresliGrafy(); }
+    });
+    naSlys($('graf-roky'), 'click', function (e) {
+      var b = e.target.closest('[data-rk]');
+      if (b) { grafy.rokMesic = Number(b.getAttribute('data-rk')); vykresliGrafy(); }
+    });
+    [['graf-srovnani', 'mesic'], ['graf-rok-kat', 'rok']].forEach(function (x) {
+      naSlys($(x[0]), 'click', function (e) {
+        var b = e.target.closest('[data-kat]');
+        if (!b) return;
+        filtr = { typ: 'vydaj', rozsah: x[1], text: '', kat: b.getAttribute('data-kat'), ucet: null };
+        obnovChipy();
+        jdi('historie');
+      });
+    });
+    zapojPostu();
+    naSlys($('tl-presuny-vse'), 'click', function () { vyresPresuny(D.moznePresuny(), true); });
+    naSlys($('seznam-presunu'), 'click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var id = b.getAttribute('data-presun-ano') || b.getAttribute('data-presun-ne');
+      vyresPresuny(D.moznePresuny().filter(function (p) { return p.z.id === id; }), b.hasAttribute('data-presun-ano'));
+    });
     naSlys($('graf-ucty'), 'click', function (e) {
       var b = e.target.closest('[data-kat]');
       if (!b) return;
@@ -2618,6 +2850,7 @@
       if (!$('prekryv-fotka').hidden) schovejFotku();
       else if (!$('prekryv-dialog').hidden) zavriDialog();
       else if (!$('prekryv-import').hidden) zavriImport();
+      else if (!$('prekryv-posta').hidden) zavriPostu();
       else if (!$('prekryv-sablony').hidden) $('prekryv-sablony').hidden = true;
       else if (!$('prekryv-zaznam').hidden) zavriZaznam();
     });
@@ -2696,7 +2929,7 @@
     var m = e.target.closest('[data-m]');
     if (m) {
       rok = vyberRok; mesic = Number(m.getAttribute('data-m'));
-      mesicVGrafu = 5;
+      mesicVGrafu = 5; grafy.aktivni = 11; grafy.rokMesic = null;
       zavriDialog();
       vykresli();
     }
@@ -2743,6 +2976,7 @@
    * (?akce=sdileni) a volba „po otevření rovnou zapisovat“.
    */
   function provedAkciZAdresy() {
+    if (global.FPosta.jeDavka(location.hash)) { vezmiDavkuZAdresy(); return; }
     var akce = null;
     try { akce = new URLSearchParams(location.search).get('akce'); } catch (e) { /* starý prohlížeč */ }
     if (akce) {
@@ -2752,6 +2986,236 @@
     if (akce === 'import') { otevriImport(); return; }
     if (akce === 'sdileni') { nactiSdilenyVypis(); return; }
     if (D.stav().nastaveni.rovnouZapis && D.stav().transakce.length) { zaloz('vydaj'); otevriZaznam(); }
+  }
+
+  /* ---------- platby z e-mailu ---------- */
+
+  var posta = null;   // rozpracovaná dávka
+
+  function zPosty(t) { return String(t.imp || '').indexOf('mail:') === 0; }
+
+  function vezmiDavkuZAdresy() {
+    var text = location.hash;
+    // pryč z adresy i z historie prohlížeče
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* nevadí */ }
+    otevriPostu(text);
+  }
+
+  function otevriPostu(text) {
+    return global.FPosta.precti(text).then(function (d) {
+      if (!D.stav()) return;
+      pripravPostu(d, text);
+      vykresliPostu();
+      $('prekryv-posta').hidden = false;
+      $('posta-telo').scrollTop = 0;
+    }).catch(function (e) {
+      dialog({ titulek: 'Platby se nenačetly', telo: '<p>' + esc(e.message) + '</p>', bezZruseni: true });
+    });
+  }
+
+  function pripravPostu(d, text) {
+    var s = D.stav(), ulozene = s.nastaveni.ucetPosty || {};
+    var nehotovost = s.ucty.filter(function (u) { return u.ikona !== 'hotovost' && u.ikona !== 'sporeni'; });
+    posta = { d: d, text: text, ucty: {}, rucne: {} };
+    d.pohyby.forEach(function (p) {
+      [p.ucet, p.na].forEach(function (b) {
+        if (!b || posta.ucty[b]) return;
+        if (ulozene[b] && D.najdi(s.ucty, ulozene[b])) { posta.ucty[b] = ulozene[b]; return; }
+        // nejdřív účet, který má banku v názvu, pak první volný
+        var jmeno = D_bez(b);
+        var u = s.ucty.filter(function (x) { return jmeno.length > 2 && D_bez(x.nazev).indexOf(jmeno) >= 0; })[0] ||
+          (b === 'hotovost' ? uctyHotovosti() : null) ||
+          nehotovost.filter(function (x) { return !Object.keys(posta.ucty).some(function (k) { return posta.ucty[k] === x.id; }); })[0];
+        if (!u) {
+          // druhá banka a v appce pro ni účet není – nabídne se založení
+          posta.ucty[b] = '+'; return;
+        }
+        posta.ucty[b] = u.id;
+      });
+      // co jste jednou opravili, má přednost – kromě nákupů rozebraných podle objednávky
+      p.klic = global.FImport.klic({ nazev: p.popis });
+      if (p.typ === 'prevod') return;
+      var jeKat = function (id) { var k = D.najdi(s.kategorie, id); return !!k && k.typ === p.typ; };
+      var nahradni = p.typ === 'vydaj' ? 'k-jine' : 'p-jine';
+      var nauceno = s.pravidla[p.klic];
+      if (!p.jiste && !p.polozky.length && nauceno && jeKat(nauceno)) { p.kat = nauceno; p.jiste = true; }
+      if (!jeKat(p.kat)) { p.kat = jeKat(nahradni) ? nahradni : (D.kategorieTypu(p.typ)[0] || {}).id; p.jiste = false; }
+      p.polozky.forEach(function (x) { if (!jeKat(x.kat)) x.kat = p.kat; });
+    });
+    najdiDvojite();
+  }
+
+  function D_bez(t) { return global.FImport.bezDiakritiky(t); }
+
+  /** Co už v appce je: stejný e-mail, nebo stejná částka ±3 dny na stejném účtu. */
+  function najdiDvojite() {
+    var s = D.stav(), zname = {}, pouzite = {};
+    s.transakce.forEach(function (t) { if (t.imp) zname[t.imp] = true; if (t.imp2) zname[t.imp2] = true; });
+    posta.d.pohyby.forEach(function (p) {
+      p.uz = !!zname[p.otisk];
+      p.mozna = null;
+      if (!p.uz) {
+        p.mozna = s.transakce.filter(function (t) {
+          return !pouzite[t.id] && jeStejnaPlatba(t, p, posta.ucty[p.ucet], p.na && posta.ucty[p.na],
+            function (q) { return !zPosty(q); });
+        })[0] || null;
+        if (p.mozna) pouzite[p.mozna.id] = true;
+      }
+      p.vybrano = !p.uz && !p.mozna;
+    });
+  }
+
+  function nazevBanky(b) {
+    return { rb: 'Raiffeisenbank', creditas: 'Creditas', hotovost: 'Hotovost', sporeni: 'Spoření', banka: 'Banka' }[b] || b;
+  }
+
+  function radekPosty(p, i) {
+    var pod = D.popisDne(p.datum).split(' · ')[0] + ' · ' + nazevBanky(p.ucet), vyber;
+    if (p.mozna) pod += ' · podobná platba už tu je';
+    if (p.typ === 'prevod') vyber = '<span class="posta-prevod">' + ik('ui-prevod') + ' převod → ' + esc(nazevBanky(p.na)) + '</span>';
+    else if (p.polozky.length) {
+      vyber = '<span class="posta-polozky">' + p.polozky.map(function (x) {
+        return '<span>' + ik(D.kategorie(x.kat).ikona) + esc(x.nazev || D.kategorie(x.kat).nazev) + ' <b>' + esc(cislo(x.castka)) + '</b></span>';
+      }).join('') + '</span>';
+    } else {
+      vyber = '<select class="pole pole-male" data-postakat="' + i + '" aria-label="Kategorie">' +
+        D.kategorieTypu(p.typ).map(function (k) {
+          return '<option value="' + esc(k.id) + '"' + (k.id === p.kat ? ' selected' : '') + '>' + esc(k.nazev) + '</option>';
+        }).join('') + jineUcty(posta.ucty[p.ucet]).map(function (u) {
+          return '<option value="__ucet:' + esc(u.id) + '"' + (p.presun === u.id ? ' selected' : '') + '>' +
+            (p.typ === 'prijem' ? '↔ přesun z: ' : '↔ přesun na: ') + esc(u.nazev) + '</option>';
+        }).join('') + '</select>';
+    }
+    return '<div class="imp-radek' + (p.vybrano ? '' : ' vypnuto') + '">' +
+      '<button class="imp-check" data-postaprepni="' + i + '" aria-label="Zapsat tuto platbu">' + (p.vybrano ? ik('ui-ok') : '') + '</button>' +
+      '<span class="imp-text"><span class="imp-popis">' + esc(p.popis) + '</span><span class="imp-pod">' + esc(pod) + '</span></span>' +
+      '<span class="imp-castka ' + (p.typ === 'prijem' ? 'prijem' : '') + '">' +
+        (p.typ === 'prijem' ? '+' : (p.typ === 'vydaj' ? '−' : '')) + esc(cislo(p.suma)) + '</span>' +
+      '<span class="posta-kat">' + vyber + '</span></div>';
+  }
+
+  function vykresliPostu() {
+    var s = D.stav(), d = posta.d;
+    var nove = d.pohyby.filter(function (p) { return !p.uz; });
+    var suma = function (typ) {
+      return nove.reduce(function (a, p) { return a + (p.typ === typ && p.vybrano && !p.presun ? p.suma : 0); }, 0);
+    };
+    var html = '<div class="karta imp-souhrn">' +
+      (d.od && d.do ? '<div>' + [d.od, d.do].map(function (x) {
+        return +x.slice(8) + '. ' + (+x.slice(5, 7)) + '. ' + x.slice(0, 4);
+      }).join(' – ') + '</div>' : '') +
+      '<div class="posta-suma"><b>−' + esc(kc(Math.round(suma('vydaj')))) + '</b><span>výdaje</span>' +
+      '<b class="prijem">+' + esc(kc(Math.round(suma('prijem')))) + '</b><span>příjmy</span></div>' +
+      (nove.length < d.pohyby.length ? '<div class="imp-uz">' + (d.pohyby.length - nove.length) + '× už zapsáno dřív, znovu se to nezapíše.</div>' : '') +
+      (d.vadne ? '<div class="imp-chyba">' + d.vadne + '× se platba nedala přečíst a chybí tu.</div>' : '') +
+      Object.keys(posta.ucty).map(function (b) {
+        return '<label class="radek-pole"><span>' + esc(nazevBanky(b)) + ' je účet</span><select class="pole pole-male" data-postaucet="' + esc(b) + '">' +
+          s.ucty.map(function (u) {
+            return '<option value="' + esc(u.id) + '"' + (u.id === posta.ucty[b] ? ' selected' : '') + '>' + esc(u.nazev) + '</option>';
+          }).join('') + '<option value="+"' + (posta.ucty[b] === '+' ? ' selected' : '') + '>+ založit účet ' + esc(nazevBanky(b)) + '</option></select></label>';
+      }).join('') + '</div>';
+    if (!s.transakce.length && !(global.matchMedia && global.matchMedia('(display-mode: standalone)').matches)) {
+      html += '<div class="karta posta-jinde"><p>Otevřelo se to v prohlížeči a žádné platby tu nejsou. Jestli máte appku na ploše, ' +
+        'zkopírujte odkaz a vložte ho tam: <b>Víc → Platby z e-mailu</b>.</p>' +
+        '<button class="tl tl-siroke" id="posta-kopiruj">Zkopírovat odkaz</button></div>';
+    }
+    [['Mrkněte na to', function (p) { return !p.mozna && p.typ !== 'prevod' && !p.jiste; }],
+      ['Roztříděno', function (p) { return !p.mozna && (p.typ === 'prevod' || p.jiste); }],
+      ['Možná už zapsané', function (p) { return !!p.mozna; }]].forEach(function (sk) {
+      var r = [];
+      d.pohyby.forEach(function (p, i) { if (!p.uz && sk[1](p)) r.push(radekPosty(p, i)); });
+      if (r.length) html += '<div class="den-nadpis"><span>' + sk[0] + ' (' + r.length + ')</span></div><div class="skupina-karta">' + r.join('') + '</div>';
+    });
+    if (!nove.length) html += '<p class="prazdno">Všechno z téhle dávky už v appce je.</p>';
+    $('posta-telo').innerHTML = html;
+    var n = nove.filter(function (p) { return p.vybrano; }).length;
+    $('posta-zapsat').textContent = n ? 'Zapsat ' + n + ' ' + tvarZaznamu(n) : 'Není co zapsat';
+    $('posta-zapsat').disabled = !n;
+  }
+
+  function zapisPostu() {
+    var s = D.stav(), pryc = [];
+    var vybrane = posta.d.pohyby.filter(function (p) { return p.vybrano && !p.uz; });
+    if (!vybrane.length) return;
+    Object.keys(posta.ucty).forEach(function (b) {
+      if (posta.ucty[b] !== '+') return;
+      var u = { id: D.noveId('u'), nazev: nazevBanky(b), ikona: 'banka', pocatek: 0, barva: s.ucty.length % 8 + 1 };
+      s.ucty.push(u); posta.ucty[b] = u.id;
+    });
+    vybrane.forEach(function (p) {
+      var prevod = p.typ === 'prevod';
+      if (prevod && posta.ucty[p.ucet] === posta.ucty[p.na]) return;   // oba konce na jednom účtu = nic se nestalo
+      pryc.push(D.pridejTransakci(Object.assign({
+        datum: p.datum, castka: p.suma, typ: p.typ, kat: prevod ? null
+          : (p.polozky.length ? p.polozky.reduce(function (a, x) { return x.castka > a.castka ? x : a; }).kat : p.kat),
+        ucet: posta.ucty[p.ucet], ucetDo: prevod ? posta.ucty[p.na] : null, pozn: p.popis,
+        polozky: p.polozky.length ? p.polozky : null, imp: p.otisk, klic: p.klic || null
+      }, p.presun && p.presun !== posta.ucty[p.ucet] ? poliPresunu(p, posta.ucty[p.ucet], p.presun) : {})).id);
+    });
+    Object.keys(posta.rucne).forEach(function (k) { if (k) s.pravidla[k] = posta.rucne[k]; });
+    s.nastaveni.ucetPosty = Object.assign({}, s.nastaveni.ucetPosty, posta.ucty);
+    s.nastaveni.posledniPosta = s.nastaveni.posledniImport = D.dnesISO();
+    D.ulozHned();
+    var nej = vybrane.reduce(function (a, p) { return p.datum > a ? p.datum : a; }, '');
+    rok = +nej.slice(0, 4); mesic = +nej.slice(5, 7) - 1;
+    zavriPostu();
+    jdi('prehled');
+    hlaska('Zapsáno ' + pryc.length + ' ' + tvarZaznamu(pryc.length), {
+      popis: 'Zpět', fn: function () { pryc.forEach(D.smazTransakci); D.ulozHned(); vykresli(); hlaska('Vráceno.'); }
+    });
+  }
+
+  function zavriPostu() { $('prekryv-posta').hidden = true; posta = null; }
+
+  function zapojPostu() {
+    global.addEventListener('hashchange', function () {
+      // zamčená appka si odkaz nechá a vezme ho po odemčení
+      if (D.stav() && $('zamek').hidden && global.FPosta.jeDavka(location.hash)) vezmiDavkuZAdresy();
+    });
+    naSlys($('tl-posta'), 'click', function () {
+      var rucne = function () {
+        dialog({
+          titulek: 'Vložit odkaz', zamer: true, ano: 'Načíst',
+          telo: '<p>Podržte prst v poli a dejte Vložit.</p><input class="pole" id="d-davka" autocomplete="off" placeholder="https://…#davka=…">',
+          potvrd: function () { var v = $('d-davka').value; setTimeout(function () { otevriPostu(v); }, 0); return true; }
+        });
+      };
+      if (!navigator.clipboard || !navigator.clipboard.readText) { rucne(); return; }
+      navigator.clipboard.readText().then(function (t) {
+        if (global.FPosta.jeDavka(t)) otevriPostu(t); else rucne();
+      }, rucne);
+    });
+    naSlys($('posta-zavrit'), 'click', zavriPostu);
+    naSlys($('posta-zapsat'), 'click', function () { if (posta) zapisPostu(); });
+    naSlys($('posta-telo'), 'click', function (e) {
+      if (!posta) return;
+      var b = e.target.closest('[data-postaprepni]');
+      if (b) {
+        var p = posta.d.pohyby[Number(b.getAttribute('data-postaprepni'))];
+        p.vybrano = !p.vybrano; vykresliPostu(); return;
+      }
+      if (e.target.closest('#posta-kopiruj')) {
+        navigator.clipboard.writeText(location.origin + location.pathname + posta.text.replace(/^[^#]*/, '')).then(
+          function () { hlaska('Zkopírováno.'); }, function () { hlaska('Zkopírujte prosím odkaz z původní zprávy.'); });
+      }
+    });
+    naSlys($('posta-telo'), 'change', function (e) {
+      if (!posta) return;
+      var i = e.target.getAttribute('data-postakat'), b = e.target.getAttribute('data-postaucet');
+      if (i !== null) {
+        var p = posta.d.pohyby[Number(i)];
+        if (e.target.value.indexOf('__ucet:') === 0) {
+          p.presun = e.target.value.slice(7); p.jiste = true; vykresliPostu(); return;
+        }
+        p.presun = null;
+        posta.rucne[p.klic] = e.target.value;
+        // stejný obchod v dávce se srovná taky
+        posta.d.pohyby.forEach(function (x) {
+          if (x === p || (p.klic && x.klic === p.klic && x.typ === p.typ && !x.polozky.length)) { x.kat = e.target.value; x.jiste = true; }
+        });
+      } else if (b !== null) { posta.ucty[b] = e.target.value; najdiDvojite(); } else return;
+      vykresliPostu();
+    });
   }
 
   /** Výpis poslaný přes „Sdílet“ – servisní vrstva ho odložila do mezipaměti. */

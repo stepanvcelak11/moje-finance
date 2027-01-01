@@ -160,7 +160,7 @@
      ================================================================= */
 
   /** Sloupce po dnech měsíce; dnešek zvýrazněný, průměr jako čára. */
-  function sloupceDnu(dny, dnesniDen, formatuj) {
+  function sloupceDnu(dny, dnesniDen, formatuj, klouzavy) {
     var max = 1, soucet = 0, dnu = 0;
     dny.forEach(function (d) {
       max = Math.max(max, d.vydaje);
@@ -176,6 +176,7 @@
         esc(d.den + '. – ' + formatuj(d.vydaje) + (d.pocet ? ' (' + d.pocet + '×)' : '')) + '">' +
         '<span class="den-bar" style="height:' + v.toFixed(1) + '%"></span></button>';
     });
+    if (klouzavy && klouzavy.length > 1) html += caraNadSloupci(klouzavy, dny.length, max);
     html += '</div><div class="dny-popisky">';
     // poslední den se popíše jen tehdy, když nesedne těsně vedle pětky
     var posledni = dny.length;
@@ -185,11 +186,83 @@
       html += '<span class="den-popis">' + (ukaz ? d.den : '') + '</span>';
     });
     html += '</div>';
+    if (klouzavy && klouzavy.length > 1) {
+      html += '<div class="legenda"><span><i class="tecka" style="background:var(--s1)"></i>Útrata za den</span>' +
+        '<span><i class="cara-vzorek cara-vzorek-prumer"></i>Klouzavý průměr 7 dní</span></div>';
+    }
     if (prumer > 0) {
       html += '<p class="graf-pod">Průměr v den, kdy jste utráceli: <b>' +
         esc(formatuj(prumer)) + '</b> · dnů s výdajem: <b>' + dnu + '</b></p>';
     }
     return html;
+  }
+
+  /** Čára přes sloupce; null = v tom místě průměr ještě není. */
+  function caraNadSloupci(hodnoty, n, max) {
+    var d = '', tah = false;
+    hodnoty.forEach(function (v, i) {
+      if (v === null || v === undefined) { tah = false; return; }
+      d += (tah ? 'L' : 'M') + ((i + 0.5) / n * 100).toFixed(2) + ' ' + (100 - v / max * 100).toFixed(2) + ' ';
+      tah = true;
+    });
+    return '<svg class="cara-nad" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path d="' + d + '"/></svg>';
+  }
+
+  /** Dvanáct měsíců výdajů a přes ně klouzavý průměr. Čísla se čtou klepnutím. */
+  function mesiceKlouzave(mesice, aktivni, okno, formatuj) {
+    var max = 1;
+    mesice.forEach(function (m) { max = Math.max(max, m.vydaje, m.prumer || 0); });
+    return '<div class="osa-max">' + esc(formatuj(Math.round(max))) + '</div><div class="sl-mrizka">' +
+      mesice.map(function (m, i) {
+        return '<button class="sl' + (i === aktivni ? ' akt' : '') + (m.bezi ? ' bezi' : '') + '" data-mk="' + i +
+          '" title="' + esc(m.popis + ' ' + m.rok + ' – ' + formatuj(Math.round(m.vydaje))) + '">' +
+          '<span style="height:' + (m.vydaje / max * 100).toFixed(1) + '%"></span></button>';
+      }).join('') + caraNadSloupci(mesice.map(function (m) { return m.prumer; }), mesice.length, max) +
+      '</div>' + popiskySloupcu(mesice, aktivni) +
+      '<div class="legenda"><span><i class="tecka" style="background:var(--s1)"></i>Výdaje</span>' +
+      '<span><i class="cara-vzorek cara-vzorek-prumer"></i>Klouzavý průměr ' + okno + ' měs.</span></div>';
+  }
+
+  function popiskySloupcu(mesice, aktivni) {
+    return '<div class="sl-popisky">' + mesice.map(function (m, i) {
+      return '<span' + (i === aktivni ? ' class="akt"' : '') + '>' + esc(m.popis) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  /** Letos vedle loňska, měsíc po měsíci. */
+  function rokyVedleSebe(v, aktivni, formatuj) {
+    var max = 1;
+    v.mesice.forEach(function (m) { max = Math.max(max, m.ted, m.loni); });
+    return '<div class="osa-max">' + esc(formatuj(Math.round(max))) + '</div><div class="sl-mrizka">' +
+      v.mesice.map(function (m, i) {
+        return '<button class="sl sl-dva' + (i === aktivni ? ' akt' : '') + '" data-rk="' + i + '" title="' +
+          esc(m.popis + ': ' + (v.rok - 1) + ' ' + formatuj(Math.round(m.loni)) + ', ' + v.rok + ' ' + formatuj(Math.round(m.ted))) + '">' +
+          '<span class="sl-loni" style="height:' + (m.loni / max * 100).toFixed(1) + '%"></span>' +
+          '<span style="height:' + (m.ted / max * 100).toFixed(1) + '%"></span></button>';
+      }).join('') + '</div>' + popiskySloupcu(v.mesice, aktivni) +
+      '<div class="legenda"><span><i class="tecka tecka-loni"></i>' + (v.rok - 1) + '</span>' +
+      '<span><i class="tecka" style="background:var(--s1)"></i>' + v.rok + '</span></div>';
+  }
+
+  /**
+   * Kategorie dvakrát pod sebou: teď (barevně) a dřív (šedě) na společném měřítku.
+   * Rozdíl je slovy i znaménkem, barva ho jen podtrhuje.
+   */
+  function srovnaniRadky(polozky, klic, formatuj) {
+    var max = 1;
+    polozky.forEach(function (p) { max = Math.max(max, p.ted, p[klic]); });
+    return polozky.map(function (p) {
+      var r = Math.round(p.ted - p[klic]);
+      var tr = Math.abs(r) < 1 ? 'stejně' : (r > 0 ? '+' : '−') + formatuj(Math.abs(r));
+      return '<button class="srov" data-kat="' + esc(p.kat) + '">' +
+        '<span class="srov-ikona" style="color:' + barva(p.barva) + '">' + global.FIkony.svg(p.ikona) + '</span>' +
+        '<span class="srov-stred"><span class="srov-jmeno">' + esc(p.nazev) + '</span>' +
+          '<span class="srov-pruh" style="width:' + (p.ted / max * 100).toFixed(1) + '%;background:' + barva(p.barva) + '"></span>' +
+          '<span class="srov-pruh srov-drive" style="width:' + (p[klic] / max * 100).toFixed(1) + '%"></span></span>' +
+        '<span class="srov-cisla"><b>' + esc(formatuj(Math.round(p.ted))) + '</b>' +
+          '<i class="' + (r > 0 ? 'vic' : (r < 0 ? 'min' : '')) + '">' + esc(tr) + '</i></span></button>';
+    }).join('');
   }
 
   /** Body čáry na plátně 0 0 300 110. */
@@ -212,8 +285,11 @@
     var max = Math.max.apply(null, data.ted.concat(data.minule).concat([1]));
     var html = '<svg class="cara-svg" viewBox="0 0 ' + S + ' ' + V +
       '" preserveAspectRatio="none" role="img" aria-label="Narůstající útrata tento a minulý měsíc">';
-    html += '<path class="cara-minule" d="' + cesta(data.minule, S, V, max) + '"/>';
-    html += '<path class="cara-ted" d="' + cesta(ted, S, V, max) + '"/>';
+    // oba měsíce na stejné ose dnů, aby běžící měsíc končil dneškem a ne pravým okrajem
+    var dni = Math.max(data.ted.length, data.minule.length) - 1;
+    var sirka = function (rada) { return (rada.length - 1) / dni * S; };
+    html += '<path class="cara-minule" d="' + cesta(data.minule, sirka(data.minule), V, max) + '"/>';
+    html += '<path class="cara-ted" d="' + (ted.length > 1 ? cesta(ted, sirka(ted), V, max) : '') + '"/>';
     html += '</svg>';
     html += '<div class="legenda">' +
       '<span><i class="cara-vzorek cara-vzorek-ted"></i>Tento měsíc</span>' +
@@ -289,6 +365,9 @@
     barva: barva,
     prstenec: prstenec,
     sloupceDnu: sloupceDnu,
+    mesiceKlouzave: mesiceKlouzave,
+    rokyVedleSebe: rokyVedleSebe,
+    srovnaniRadky: srovnaniRadky,
     caraKumulativne: caraKumulativne,
     caraZustatku: caraZustatku,
     sloupceTydne: sloupceTydne,

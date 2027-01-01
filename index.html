@@ -80,6 +80,13 @@
       <button class="tl tl-male" id="tl-uzavrit-den"></button>
     </div>
 
+    <div class="karta" id="karta-presuny" hidden>
+      <div class="karta-hlava"><h2>Přesun mezi vašimi účty?</h2></div>
+      <p class="napoveda napoveda-nahore">Stejná částka odešla z jednoho účtu a přišla na druhý. Přesun se nepočítá jako výdaj ani příjem.</p>
+      <div id="seznam-presunu"></div>
+      <button class="tl tl-hlavni tl-siroke" id="tl-presuny-vse">Ano, všechno jsou přesuny</button>
+    </div>
+
     <div class="karta tyden" id="karta-tyden" hidden>
       <div class="karta-hlava">
         <h2>Minulý týden v kostce</h2>
@@ -179,41 +186,76 @@
 
   <!-- ============ GRAFY ============ -->
   <section class="pohled" id="pohled-grafy" hidden>
-    <div class="karta">
-      <div class="karta-hlava"><h2>Posledních 6 měsíců</h2></div>
-      <div id="graf-mesice"></div>
+    <div class="prepinac" id="prepinac-grafu">
+      <button data-grafy="mesic" class="prep-akt">Měsíc</button>
+      <button data-grafy="rok">Rok</button>
     </div>
 
-    <div class="karta">
-      <div class="karta-hlava"><h2>Útrata den po dni</h2></div>
-      <div id="graf-dny"></div>
+    <div class="grafy-cast" id="grafy-mesic">
+      <div class="cisla" id="grafy-cisla"></div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Měsíce vedle sebe</h2>
+          <select class="pole pole-male" id="grafy-kat" aria-label="Která kategorie"></select></div>
+        <div class="graf-cteni" id="klouzavy-cteni"></div>
+        <div id="graf-klouzavy"></div>
+        <div class="chipy" id="chipy-okno" style="margin-top:12px">
+          <button class="chip" data-okno="3">průměr 3 měsíce</button>
+          <button class="chip" data-okno="6">6 měsíců</button>
+          <button class="chip" data-okno="12">12 měsíců</button>
+        </div>
+        <details class="tabulka"><summary>Ukázat čísla</summary><div id="klouzavy-tabulka"></div></details>
+      </div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Co se změnilo</h2></div>
+        <div class="chipy" id="chipy-proti" style="margin-bottom:6px">
+          <button class="chip" data-proti="prumer">proti průměru</button>
+          <button class="chip" data-proti="minule">proti minulému měsíci</button>
+        </div>
+        <p class="graf-pod" id="srovnani-popis"></p>
+        <div id="graf-srovnani"></div>
+      </div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Útrata den po dni</h2></div>
+        <div id="graf-dny"></div>
+      </div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Jak útrata narůstá</h2></div>
+        <div id="graf-kumulativne"></div>
+      </div>
+      <details class="karta sbalovaci" id="dalsi-grafy">
+        <summary><h2>Další grafy</h2></summary>
+        <h3 class="graf-nadpis">Příjmy a výdaje</h3>
+        <div id="graf-mesice"></div>
+        <h3 class="graf-nadpis">Ve který den v týdnu utrácíte</h3>
+        <div id="graf-tyden"></div>
+        <h3 class="graf-nadpis">Vývoj zůstatku (12 měsíců)</h3>
+        <div id="graf-zustatek"></div>
+        <h3 class="graf-nadpis">Odkud peníze odcházejí</h3>
+        <div id="graf-ucty" class="kat-seznam"></div>
+        <p class="prazdno" id="ucty-prazdno" hidden>V tomto měsíci zatím žádný výdaj.</p>
+        <h3 class="graf-nadpis">Odkud peníze přicházejí</h3>
+        <div id="graf-prijmy" class="kat-seznam"></div>
+        <p class="prazdno" id="prijmy-prazdno" hidden>V tomto měsíci zatím žádný příjem.</p>
+      </details>
     </div>
 
-    <div class="karta">
-      <div class="karta-hlava"><h2>Narůstající útrata proti minulému měsíci</h2></div>
-      <div id="graf-kumulativne"></div>
-    </div>
-
-    <div class="karta">
-      <div class="karta-hlava"><h2>Ve který den v týdnu utrácíte</h2></div>
-      <div id="graf-tyden"></div>
-    </div>
-
-    <div class="karta">
-      <div class="karta-hlava"><h2>Vývoj zůstatku (12 měsíců)</h2></div>
-      <div id="graf-zustatek"></div>
-    </div>
-
-    <div class="karta">
-      <div class="karta-hlava"><h2>Odkud peníze odcházejí</h2></div>
-      <div id="graf-ucty" class="kat-seznam"></div>
-      <p class="prazdno" id="ucty-prazdno" hidden>V tomto měsíci zatím žádný výdaj.</p>
-    </div>
-
-    <div class="karta">
-      <div class="karta-hlava"><h2>Odkud peníze přicházejí</h2></div>
-      <div id="graf-prijmy" class="kat-seznam"></div>
-      <p class="prazdno" id="prijmy-prazdno" hidden>V tomto měsíci zatím žádný příjem.</p>
+    <div class="grafy-cast" id="grafy-rok" hidden>
+      <div class="cisla" id="rok-cisla"></div>
+      <div class="karta">
+        <div class="karta-hlava"><h2 id="rok-nadpis">Rok proti roku</h2></div>
+        <div class="graf-cteni" id="rok-cteni"></div>
+        <div id="graf-roky"></div>
+        <details class="tabulka"><summary>Ukázat čísla</summary><div id="rok-tabulka"></div></details>
+      </div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Kategorie proti loňsku</h2></div>
+        <p class="graf-pod" id="rok-popis"></p>
+        <div id="graf-rok-kat"></div>
+      </div>
+      <div class="karta" id="karta-vsechny-roky">
+        <div class="karta-hlava"><h2>Všechny roky</h2></div>
+        <div id="vsechny-roky"></div>
+      </div>
     </div>
   </section>
 
@@ -244,6 +286,13 @@
         <input type="checkbox" id="pole-rovnou" class="prepinac-pole">
       </label>
       <p class="napoveda" style="margin-top:10px">Tip: podržte prst na ikoně appky na ploše – nabídne <b>Zapsat výdaj</b> a <b>Načíst výpis</b>. Výpis z banky můžete do appky i <b>Sdílet</b> rovnou ze Stažených souborů (Android).</p>
+    </div>
+
+    <div class="karta" id="karta-posta">
+      <div class="karta-hlava"><h2>Platby z e-mailu</h2></div>
+      <p class="napoveda napoveda-nahore">Claude jednou za měsíc projde bankovní e-maily, platby roztřídí a pošle vám odkaz. Klepnete na něj, nebo ho zkopírujete a vložíte sem.</p>
+      <button class="tl tl-hlavni tl-siroke tl-radek" style="margin-top:0" id="tl-posta"><span data-ikona="ui-nahrat"></span> Vložit zkopírovaný odkaz</button>
+      <div class="statistika" id="stav-posty"></div>
     </div>
 
     <div class="karta">
@@ -458,6 +507,19 @@
 </div>
 <input type="file" id="pole-vypis" hidden>
 
+<!-- ============ PLATBY Z E-MAILU ============ -->
+<div class="prekryv" id="prekryv-posta" hidden>
+  <div class="list list-plny" role="dialog" aria-modal="true" aria-label="Platby z e-mailu">
+    <div class="list-hlava">
+      <button class="list-zavrit" id="posta-zavrit">Zavřít</button>
+      <strong>Platby z e-mailu</strong>
+      <span style="width:52px"></span>
+    </div>
+    <div class="list-telo" id="posta-telo"></div>
+    <div class="list-pata"><button class="tl tl-hlavni" id="posta-zapsat">Zapsat</button></div>
+  </div>
+</div>
+
 <!-- ============ PROHLÍŽEČ ÚČTENKY ============ -->
 <div class="prekryv prekryv-fotka" id="prekryv-fotka" hidden>
   <img id="fotka-velka" alt="Účtenka">
@@ -486,6 +548,7 @@
 <script src="js/data.js"></script>
 <script src="js/grafy.js"></script>
 <script src="js/import.js"></script>
+<script src="js/posta.js"></script>
 <script src="js/zamek.js"></script>
 <script src="js/app.js"></script>
 </body>

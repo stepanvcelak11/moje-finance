@@ -8,6 +8,7 @@ Na konci vypíše POTIZE: 0, když je všechno v pořádku.
 """
 import sys, io, os, http.server, socketserver, threading, functools
 from playwright.sync_api import sync_playwright
+import test_hodiny
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VZORY = os.path.join(ROOT, 'ukazky-vypisu')
@@ -45,6 +46,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True,
                         is_mobile=True, device_scale_factor=2, locale="cs-CZ")
+    test_hodiny.nastav(ctx)
     page = ctx.new_page()
     page.on("console", lambda m: chyby.append(m.type + ": " + m.text) if m.type in ("error", "warning") else None)
     page.on("pageerror", lambda e: chyby.append("pageerror: " + str(e)))
@@ -96,7 +98,7 @@ with sync_playwright() as p:
              "nevím, kam patří (1)" in txt("#import-telo").lower(), txt("#import-telo")[:300])
     wolt = radek_s("WOLT")
     kontrola("fio: rucne zapsany Wolt je vypnuty", wolt and "vypnuto" in (wolt.get_attribute("class") or ""))
-    kontrola("fio: Wolt pod 'Mozna uz zapsane'", "možná už zapsané ručně (1)" in txt("#import-telo").lower())
+    kontrola("fio: Wolt pod 'Mozna uz zapsane'", "možná už zapsané (1)" in txt("#import-telo").lower())
     kontrola("fio: tlacitko pocita 7", "Zapsat 7" in txt("#import-zapsat"), txt("#import-zapsat"))
 
     # oprava kategorie jedním klepnutím
