@@ -217,6 +217,7 @@ Soubory:
 | `js/rozbory.js` | hlídač, výhled do výplaty, štítky, dluhy – výpočty |
 | `js/prehledy.js` | karty na Přehledu, záloha, štítky a dluhy – obrazovky |
 | `js/plany.js` | obrazovky Plány a Investice |
+| `js/nacitani.js` | načítání výpisů a plateb z e-mailu, přesuny mezi účty |
 | `js/posta.js` | rozbalení a kontrola dávky plateb z e-mailu |
 | `nastroje/` | postup čtení pošty a výroba odkazu s platbami |
 | `js/ikony.js` | vektorové ikony (sada Lucide, licence ISC – viz `LICENCE-IKONY.txt`) |

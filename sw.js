@@ -20,6 +20,7 @@ var SOUBORY = [
   './js/prehledy.js',
   './js/plany.js',
   './js/posta.js',
+  './js/nacitani.js',
   './js/zamek.js',
   './js/app.js',
   './manifest.webmanifest',
