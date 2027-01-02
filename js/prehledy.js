@@ -16,7 +16,7 @@
   // [id karty, název, zapnuto od začátku]
   var KARTY = [
     ['rychle-pas', 'Rychle zapsat', true], ['karta-vyhled', 'Co ještě přijde', true], ['karta-hlidac', 'Všimněte si', true],
-    ['karta-kategorie', 'Kam šly peníze', true], ['karta-plany', 'Plány', true], ['karta-rozpocty', 'Rozpočty', true],
+    ['karta-grafy', 'Grafy', true], ['karta-kategorie', 'Kam šly peníze', true], ['karta-plany', 'Plány', true], ['karta-rozpocty', 'Rozpočty', true],
     ['karta-pohyby', 'Poslední pohyby', true], ['karta-predplatne', 'Pravidelně odchází', false],
     ['karta-obchody', 'Kde nejvíc utrácíte', false], ['karta-tyden', 'Minulý týden', false], ['karta-dnesek', 'Série zapsaných dní', false]
   ];

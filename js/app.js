@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '6.3';
+  var VERZE = '6.4';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -179,7 +179,7 @@
     }
     var d = new Date(rok, mesic + o, 1);
     rok = d.getFullYear(); mesic = d.getMonth();
-    mesicVGrafu = 5; grafy.aktivni = 11;
+    mesicVGrafu = 5; grafy.aktivni = 11; grafy.slozAktivni = 5;
     vykresli();
   }
 
@@ -200,6 +200,8 @@
     $('karta-start').hidden = !prazdno;
     $('karta-hero').hidden = prazdno;
     $('karta-kategorie').hidden = prazdno;
+    $('karta-grafy').hidden = prazdno;
+    if (!prazdno) vykresliNahled();
     $('karta-pohyby').hidden = prazdno;
 
     var dnes = new Date();
@@ -512,12 +514,44 @@
     '</div>';
   }
 
-  function ctiMesic(mesice, i) {
-    var el = $('mesice-cteni');
+  function ctiMesic(korn, mesice, i) {
+    var el = korn.querySelector('.mesice-cteni');
     if (!el || !mesice[i]) return;
     var m = mesice[i];
-    el.innerHTML = '<b>' + D.MESICE[m.mesic] + ' ' + m.rok + ':</b> příjmy <b>' + esc(kc(m.prijmy)) +
-      '</b>, výdaje <b>' + esc(kc(m.vydaje)) + '</b>, rozdíl <b>' + esc(kcZnak(m.rozdil)) + '</b>';
+    el.innerHTML = '<b>' + D.MESICE[m.mesic] + ' ' + m.rok + ': ' + esc(kcZnak(Math.round(m.rozdil))) + '</b><br>příjmy ' +
+      esc(kc(Math.round(m.prijmy))) + ', výdaje ' + esc(kc(Math.round(m.vydaje)));
+  }
+
+  function klikNaMesic(e) {
+    var b = e.target.closest('[data-mesic]');
+    if (!b) return;
+    mesicVGrafu = Number(b.getAttribute('data-mesic'));
+    vse('.mesic-sloupec', this).forEach(function (s) { s.classList.toggle('akt', s === b); });
+    ctiMesic(this, D.poslednichMesicu(rok, mesic, 6), mesicVGrafu);
+  }
+
+  /** Karta Grafy na Přehledu: jeden ze tří grafů podle vybraného tlačítka. */
+  function vykresliNahled() {
+    var el = $('graf-nahled'), dnes = new Date();
+    vse('#chipy-nahled .chip').forEach(function (b) {
+      b.classList.toggle('chip-akt', b.getAttribute('data-nahled') === grafy.nahled);
+    });
+    if (grafy.nahled === 'prijmy') {
+      var m = D.poslednichMesicu(rok, mesic, 6);
+      el.innerHTML = G.grafMesicu(m, mesicVGrafu);
+      ctiMesic(el, m, mesicVGrafu);
+    } else if (grafy.nahled === 'zustatek') {
+      el.innerHTML = G.caraZustatku(D.zustatkyMesicu(rok, mesic, 12), kc);
+    } else {
+      var bezi = dnes.getFullYear() === rok && dnes.getMonth() === mesic;
+      el.innerHTML = G.caraKumulativne(D.kumulativne(rok, mesic), bezi ? dnes.getDate() : new Date(rok, mesic + 1, 0).getDate(), kc);
+    }
+  }
+
+  function vykresliKatMesice() {
+    var v = D.kategorieMesicu(rok, mesic, 6);
+    $('graf-kat-mesice').innerHTML = v.kategorie.length ? G.kategorieMesicu(v, grafy.slozAktivni, kc)
+      : '<p class="prazdno">Zatím tu nejsou žádné výdaje.</p>';
   }
 
   /* ---------- řádek transakce ---------- */
@@ -1314,7 +1348,7 @@
      ================================================================= */
 
   /** Co je na obrazovce Grafy zrovna vybrané. */
-  var grafy = { rezim: 'mesic', okno: 3, kat: '', proti: 'prumer', aktivni: 11, rokMesic: null };
+  var grafy = { nahled: 'utrata', slozAktivni: 5, rezim: 'mesic', okno: 3, kat: '', proti: 'prumer', aktivni: 11, rokMesic: null };
 
   function jeRokVGrafech() { return pohled === 'grafy' && grafy.rezim === 'rok'; }
 
@@ -1433,7 +1467,8 @@
 
     var mesice = D.poslednichMesicu(rok, mesic, 6);
     $('graf-mesice').innerHTML = G.grafMesicu(mesice, mesicVGrafu);
-    ctiMesic(mesice, mesicVGrafu);
+    ctiMesic($('graf-mesice'), mesice, mesicVGrafu);
+    vykresliKatMesice();
 
     $('graf-dny').innerHTML = G.sloupceDnu(D.dennitrata(rok, mesic),
       jeAktualni ? dnes.getDate() : 0, kc, D.klouzavyTyden(rok, mesic));
@@ -2207,14 +2242,23 @@
       obnovChipy();
       jdi('historie');
     });
-    naSlys($('graf-mesice'), 'click', function (e) {
-      var b = e.target.closest('[data-mesic]');
-      if (!b) return;
-      mesicVGrafu = Number(b.getAttribute('data-mesic'));
-      vse('.mesic-sloupec').forEach(function (s) {
-        s.classList.toggle('akt', s === b);
-      });
-      ctiMesic(D.poslednichMesicu(rok, mesic, 6), mesicVGrafu);
+    naSlys($('graf-mesice'), 'click', klikNaMesic);
+    naSlys($('graf-nahled'), 'click', klikNaMesic);
+    naSlys($('chipy-nahled'), 'click', function (e) {
+      var b = e.target.closest('[data-nahled]');
+      if (b) { grafy.nahled = b.getAttribute('data-nahled'); vykresliNahled(); }
+    });
+    naSlys($('graf-kat-mesice'), 'click', function (e) {
+      var b = e.target.closest('[data-ks]'), k = e.target.closest('[data-ks-kat]');
+      if (b) { grafy.slozAktivni = Number(b.getAttribute('data-ks')); vykresliKatMesice(); return; }
+      if (!k) return;
+      var m = D.poslednichMesicu(rok, mesic, 6)[grafy.slozAktivni];
+      filtr = { typ: 'vydaj', rozsah: 'mesic', text: '', kat: k.getAttribute('data-ks-kat'), ucet: null };
+      rok = m.rok; mesic = m.mesic;
+      mesicVGrafu = 5; grafy.aktivni = 11; grafy.slozAktivni = 5;
+      $('hledani').value = '';
+      obnovChipy();
+      jdi('historie');
     });
     naSlys($('posledni-pohyby'), 'click', klikNaTransakci);
     naSlys($('hlidac-obsah'), 'click', klikNaTransakci);
@@ -2484,7 +2528,7 @@
     var m = e.target.closest('[data-m]');
     if (m) {
       rok = vyberRok; mesic = Number(m.getAttribute('data-m'));
-      mesicVGrafu = 5; grafy.aktivni = 11; grafy.rokMesic = null;
+      mesicVGrafu = 5; grafy.aktivni = 11; grafy.slozAktivni = 5; grafy.rokMesic = null;
       zavriDialog();
       vykresli();
     }

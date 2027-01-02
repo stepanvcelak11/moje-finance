@@ -5,7 +5,7 @@
    jinak telefon podrží starou verzi z mezipaměti.
    --------------------------------------------------------------- */
 
-var VERZE = 'moje-finance-v16';
+var VERZE = 'moje-finance-v17';
 
 var SOUBORY = [
   './',

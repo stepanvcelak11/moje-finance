@@ -9,6 +9,11 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 6.4 – grafy na očích**
+- karta *Grafy* přímo na Přehledu: útrata proti minulému měsíci, příjmy a výdaje, zůstatek
+- nový graf *Kam jdou peníze*: šest měsíců složených z kategorií, klepnutím se čte měsíc i kategorie
+- čáry mají stupnici a jezdí se po nich prstem
+
 **Verze 6.3 – ukázková data**
 - *Víc → Ukázat appku někomu*: místo vašich dat se zobrazí vymyšlená. V ukázce se nic neukládá, skutečná data
   leží stranou v paměti i v úložišti; ukončí se žlutým tlačítkem dole nebo zavřením appky

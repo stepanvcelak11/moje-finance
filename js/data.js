@@ -404,6 +404,26 @@
     return vysledek;
   }
 
+  /** Posledních n měsíců rozdělených na pět největších kategorií a zbytek (pořadí je pro všechny měsíce stejné). */
+  function kategorieMesicu(rok, mesic, n) {
+    var soucty = {}, mesice = poslednichMesicu(rok, mesic, n).map(function (m) {
+      var podle = {};
+      podleKategorii(vMesici(m.rok, m.mesic), 'vydaj').forEach(function (k) {
+        podle[k.kat] = k.castka; soucty[k.kat] = (soucty[k.kat] || 0) + k.castka;
+      });
+      return { rok: m.rok, mesic: m.mesic, popis: m.popis, nazev: MESICE[m.mesic] + ' ' + m.rok, celkem: m.vydaje, podle: podle };
+    });
+    var poradi = Object.keys(soucty).sort(function (a, b) { return soucty[b] - soucty[a]; });
+    var hlavni = poradi.length > 6 ? poradi.slice(0, 5) : poradi, zbytek = poradi.slice(hlavni.length);
+    mesice.forEach(function (m) {
+      m.casti = hlavni.map(function (k) { return m.podle[k] || 0; });
+      if (zbytek.length) m.casti.push(zbytek.reduce(function (a, k) { return a + (m.podle[k] || 0); }, 0));
+    });
+    var seznam = hlavni.map(function (id) { var k = kategorie(id); return { kat: id, nazev: k.nazev, barva: k.barva }; });
+    if (zbytek.length) seznam.push({ kat: '__ostatni', nazev: 'Ostatní (' + zbytek.length + ')', ostatni: true });
+    return { mesice: mesice, kategorie: seznam };
+  }
+
   function stavRozpoctu(rok, mesic) {
     var seznam = vMesici(rok, mesic);
     var utraceno = {};
@@ -1467,6 +1487,7 @@
     celkovyZustatek: celkovyZustatek,
     podleKategorii: podleKategorii,
     poslednichMesicu: poslednichMesicu,
+    kategorieMesicu: kategorieMesicu,
     stavRozpoctu: stavRozpoctu,
     souhrnRozsah: souhrnRozsah,
     souhrnDnes: souhrnDnes,

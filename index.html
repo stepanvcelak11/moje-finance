@@ -128,6 +128,19 @@
       <div id="tyden-obsah"></div>
     </div>
 
+    <div class="karta" id="karta-grafy">
+      <div class="karta-hlava">
+        <h2>Grafy</h2>
+        <button class="odkaz" data-jdi="grafy">Všechny grafy →</button>
+      </div>
+      <div class="chipy" id="chipy-nahled">
+        <button class="chip" data-nahled="utrata">Útrata</button>
+        <button class="chip" data-nahled="prijmy">Příjmy a výdaje</button>
+        <button class="chip" data-nahled="zustatek">Zůstatek</button>
+      </div>
+      <div id="graf-nahled"></div>
+    </div>
+
     <div class="karta" id="karta-kategorie">
       <div class="karta-hlava">
         <h2>Kam šly peníze</h2>
@@ -241,6 +254,14 @@
         <div id="graf-shrnuti"></div>
       </div>
       <div class="karta">
+        <div class="karta-hlava"><h2>Jak útrata narůstá</h2></div>
+        <div id="graf-kumulativne"></div>
+      </div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Kam jdou peníze</h2><span class="karta-doplnek">6 měsíců</span></div>
+        <div id="graf-kat-mesice"></div>
+      </div>
+      <div class="karta">
         <div class="karta-hlava"><h2>Měsíce vedle sebe</h2>
           <select class="pole pole-male" id="grafy-kat" aria-label="Která kategorie"></select></div>
         <div class="graf-cteni" id="klouzavy-cteni"></div>
@@ -262,21 +283,21 @@
         <div id="graf-srovnani"></div>
       </div>
       <div class="karta">
+        <div class="karta-hlava"><h2>Příjmy a výdaje</h2><span class="karta-doplnek">6 měsíců</span></div>
+        <div id="graf-mesice"></div>
+      </div>
+      <div class="karta">
+        <div class="karta-hlava"><h2>Vývoj zůstatku</h2><span class="karta-doplnek">12 měsíců</span></div>
+        <div id="graf-zustatek"></div>
+      </div>
+      <div class="karta">
         <div class="karta-hlava"><h2>Útrata den po dni</h2></div>
         <div id="graf-dny"></div>
       </div>
-      <div class="karta">
-        <div class="karta-hlava"><h2>Jak útrata narůstá</h2></div>
-        <div id="graf-kumulativne"></div>
-      </div>
       <details class="karta sbalovaci" id="dalsi-grafy">
         <summary><h2>Další grafy</h2></summary>
-        <h3 class="graf-nadpis">Příjmy a výdaje</h3>
-        <div id="graf-mesice"></div>
         <h3 class="graf-nadpis">Ve který den v týdnu utrácíte</h3>
         <div id="graf-tyden"></div>
-        <h3 class="graf-nadpis">Vývoj zůstatku (12 měsíců)</h3>
-        <div id="graf-zustatek"></div>
         <h3 class="graf-nadpis">Odkud peníze odcházejí</h3>
         <div id="graf-ucty" class="kat-seznam"></div>
         <p class="prazdno" id="ucty-prazdno" hidden>V tomto měsíci zatím žádný výdaj.</p>

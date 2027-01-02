@@ -118,7 +118,7 @@
   function grafMesicu(mesice, aktivni) {
     var max = 1;
     mesice.forEach(function (m) { max = Math.max(max, m.prijmy, m.vydaje); });
-    var html = '<div class="mesice-obal"><div class="mesice-cteni" id="mesice-cteni"></div><div class="mesice-mrizka">';
+    var html = '<div class="mesice-obal"><div class="graf-cteni mesice-cteni"></div><div class="mesice-mrizka">';
     mesice.forEach(function (m, i) {
       var hp = Math.max(2, m.prijmy / max * 100);
       var hv = Math.max(2, m.vydaje / max * 100);
@@ -290,68 +290,145 @@
     }).join(' ');
   }
 
+  /* ---------- čáry se stupnicí, po kterých jde jezdit prstem ---------- */
+
+  /** Kulaté hodnoty stupnice od nuly (nebo od minusu) po vršek grafu. */
+  function stupnice(min, max) {
+    var hruby = ((max - min) || 1) / 3, rad = Math.pow(10, Math.floor(Math.log(hruby) / Math.LN10));
+    var krok = [1, 2, 2.5, 5, 10].map(function (k) { return k * rad; }).filter(function (k) { return k >= hruby * 0.999; })[0];
+    var od = Math.floor(min / krok + 1e-9), po = Math.ceil(max / krok - 1e-9), pole = [];
+    for (var i = od; i <= po; i++) pole.push(i * krok);
+    return pole.length > 1 ? pole : [0, krok];
+  }
+
+  function kratce(v) {
+    var a = Math.abs(v), t = a >= 1e6 ? [v / 1e6, ' mil.'] : (a >= 1000 ? [v / 1000, ' tis.'] : [v, '']);
+    return String(Math.round(t[0] * 100) / 100).replace('.', ',').replace('-', '−') + t[1];
+  }
+
+  /**
+   * o.n = počet míst na ose, o.rady = [{ hodnoty, druh: 'ted' | 'minule', plocha }] (první je hlavní),
+   * o.cteni[i] = HTML nad grafem pro místo i, o.vychozi = co se čte bez dotyku, o.popisky = [[i, text]].
+   */
+  function caraNaDotyk(o) {
+    var vse = o.rady.reduce(function (a, r) { return a.concat(r.hodnoty); }, [0]);
+    var st = stupnice(Math.min.apply(null, vse), Math.max.apply(null, vse.concat([1])));
+    var dole = st[0], rozsah = st[st.length - 1] - dole;
+    function x(i) { return o.n > 1 ? i / (o.n - 1) * 100 : 50; }
+    function y(v) { return 100 - (v - dole) / rozsah * 100; }
+    function d(h) {
+      return h.map(function (v, i) { return (i ? 'L' : 'M') + (x(i) * 3).toFixed(1) + ' ' + (y(v) * 1.1).toFixed(1); }).join(' ');
+    }
+    var hlavni = o.rady[0].hodnoty, body = [];
+    for (var i = 0; i < o.n; i++) body.push([+x(i).toFixed(2), i < hlavni.length ? +y(hlavni[i]).toFixed(2) : null]);
+    var b = body[o.vychozi];
+    return '<div class="cd" tabindex="0" role="group" aria-label="' + esc(o.popis) + '. Šipkami se čtou jednotlivé hodnoty." data-body="' +
+      esc(JSON.stringify(body)) + '" data-cteni="' + esc(JSON.stringify(o.cteni)) + '" data-i="' + o.vychozi + '">' +
+      '<div class="graf-cteni" aria-live="polite">' + o.cteni[o.vychozi] + '</div><div class="cd-plocha">' +
+      st.map(function (v) { return '<span class="cd-linka" style="top:' + y(v).toFixed(2) + '%"><i>' + kratce(v) + '</i></span>'; }).join('') +
+      '<div class="cd-plat"><svg class="cara-svg" viewBox="0 0 300 110" preserveAspectRatio="none" aria-hidden="true">' +
+      o.rady.map(function (r) {
+        if (!r.hodnoty.length) return '';
+        var c = d(r.hodnoty), k = (x(r.hodnoty.length - 1) * 3).toFixed(1), z = (y(0) * 1.1).toFixed(1);
+        return (r.plocha ? '<path class="cara-plocha" d="' + c + ' L' + k + ' ' + z + ' L0 ' + z + ' Z"/>' : '') +
+          '<path class="cara-' + r.druh + '" d="' + c + '"/>';
+      }).reverse().join('') + '</svg>' +
+      '<span class="cd-svislice" style="left:' + b[0] + '%"></span>' +
+      '<span class="cd-bod" style="left:' + b[0] + '%;top:' + (b[1] || 0) + '%"' + (b[1] === null ? ' hidden' : '') + '></span>' +
+      '</div></div><div class="cd-osa">' + o.popisky.map(function (q) {
+        return '<span style="left:' + x(q[0]).toFixed(2) + '%">' + esc(q[1]) + '</span>';
+      }).join('') + '</div></div>';
+  }
+
+  function ctiMisto(cd, i) {
+    var body = JSON.parse(cd.getAttribute('data-body'));
+    i = Math.max(0, Math.min(body.length - 1, i));
+    if (String(i) === cd.getAttribute('data-i')) return;
+    cd.setAttribute('data-i', i);
+    cd.querySelector('.graf-cteni').innerHTML = JSON.parse(cd.getAttribute('data-cteni'))[i];
+    cd.querySelector('.cd-svislice').style.left = body[i][0] + '%';
+    var bod = cd.querySelector('.cd-bod');
+    bod.hidden = body[i][1] === null;
+    bod.style.left = body[i][0] + '%'; bod.style.top = (body[i][1] || 0) + '%';
+  }
+
+  function ukazatel(e) {
+    var cd = e.target.closest && e.target.closest('.cd-plocha') && e.target.closest('.cd');
+    if (!cd) return;
+    var r = cd.querySelector('.cd-plat').getBoundingClientRect();
+    ctiMisto(cd, Math.round((e.clientX - r.left) / r.width * (JSON.parse(cd.getAttribute('data-body')).length - 1)));
+  }
+  document.addEventListener('pointerdown', ukazatel);
+  document.addEventListener('pointermove', ukazatel);
+  document.addEventListener('keydown', function (e) {
+    var cd = e.target.classList && e.target.classList.contains('cd') ? e.target : null;
+    var o = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (cd && o) { e.preventDefault(); ctiMisto(cd, +cd.getAttribute('data-i') + o); }
+  });
+
   /**
    * Narůstající útrata: tenhle měsíc proti minulému na jedné ose.
    * Letošní čára končí u dneška, aby se nedělalo, že měsíc je hotový.
    */
   function caraKumulativne(data, doDne, formatuj) {
-    var S = 300, V = 110;
-    var ted = data.ted.slice(0, doDne);
-    var max = Math.max.apply(null, data.ted.concat(data.minule).concat([1]));
-    var html = '<svg class="cara-svg" viewBox="0 0 ' + S + ' ' + V +
-      '" preserveAspectRatio="none" role="img" aria-label="Narůstající útrata tento a minulý měsíc">';
+    var ted = data.ted.slice(0, doDne), maMinuly = data.minule[data.minule.length - 1] > 0;
     // oba měsíce na stejné ose dnů, aby běžící měsíc končil dneškem a ne pravým okrajem
-    var dni = Math.max(data.ted.length, data.minule.length) - 1;
-    var sirka = function (rada) { return (rada.length - 1) / dni * S; };
-    html += '<path class="cara-minule" d="' + cesta(data.minule, sirka(data.minule), V, max) + '"/>';
-    html += '<path class="cara-ted" d="' + (ted.length > 1 ? cesta(ted, sirka(ted), V, max) : '') + '"/>';
-    html += '</svg>';
-    html += '<div class="legenda">' +
-      '<span><i class="cara-vzorek cara-vzorek-ted"></i>Tento měsíc</span>' +
-      '<span><i class="cara-vzorek cara-vzorek-minule"></i>' + esc(data.popisMinule) + '</span>' +
-      '</div>';
-    var tedKonec = ted.length ? ted[ted.length - 1] : 0;
-    var minuleStejne = data.minule[Math.min(doDne, data.minule.length) - 1] || 0;
-    var rozdil = tedKonec - minuleStejne;
-    var veta;
-    if (!minuleStejne) veta = 'Za minulý měsíc není s čím srovnávat.';
-    else if (rozdil > 0) veta = 'K ' + doDne + '. dni jste utratili o <b>' + esc(formatuj(rozdil)) +
-      '</b> víc než ve stejné části minulého měsíce.';
-    else veta = 'K ' + doDne + '. dni jste utratili o <b>' + esc(formatuj(-rozdil)) +
-      '</b> míň než ve stejné části minulého měsíce.';
-    return html + '<p class="graf-pod">' + veta + '</p>';
+    var n = Math.max(data.ted.length, data.minule.length), cteni = [], popisky = [];
+    function f(v) { return esc(formatuj(Math.round(v))); }
+    for (var i = 0; i < n; i++) {
+      var m = data.minule[Math.min(i, data.minule.length - 1)], pred = esc(data.popisMinule.toLowerCase());
+      cteni.push('<b>K ' + (i + 1) + '. dni' + (i < ted.length ? ': ' + f(ted[i]) : '') + '</b>' +
+        (maMinuly ? '<br>' + pred + ' ' + f(m) + (i < ted.length ? ', ' + (Math.round(ted[i] - m) === 0 ? 'stejně'
+          : 'teď o ' + f(Math.abs(ted[i] - m)) + (ted[i] > m ? ' víc' : ' míň')) : '') : ''));
+      if (i === 0 || (i + 1) % 10 === 0) popisky.push([i, (i + 1) + '.']);
+    }
+    var rady = [{ hodnoty: ted, druh: 'ted', plocha: true }];
+    if (maMinuly) rady.push({ hodnoty: data.minule, druh: 'minule' });
+    return caraNaDotyk({ popis: 'Jak útrata narůstá během měsíce', n: n, rady: rady, cteni: cteni, vychozi: Math.max(0, ted.length - 1), popisky: popisky }) +
+      (maMinuly ? '<div class="legenda"><span><i class="cara-vzorek cara-vzorek-ted"></i>Tento měsíc</span>' +
+        '<span><i class="cara-vzorek cara-vzorek-minule"></i>' + esc(data.popisMinule) + '</span></div>' : '');
   }
 
-  /** Vývoj zůstatku – jedna čára s podbarvením. */
+  /** Vývoj zůstatku ke konci měsíců – jedna čára s podbarvením. */
   function caraZustatku(mesice, formatuj) {
-    var S = 300, V = 110;
-    var hodnoty = mesice.map(function (m) { return m.zustatek; });
-    var max = Math.max.apply(null, hodnoty.concat([1]));
-    var min = Math.min.apply(null, hodnoty.concat([0]));
-    var rozsah = (max - min) || 1;
-    var body = hodnoty.map(function (v, i) {
-      var x = hodnoty.length > 1 ? i / (hodnoty.length - 1) * S : S / 2;
-      var y = V - (v - min) / rozsah * (V - 10) - 5;
-      return { x: x, y: y };
+    var n = mesice.length;
+    return caraNaDotyk({
+      popis: 'Vývoj zůstatku na účtech', n: n, vychozi: n - 1,
+      rady: [{ hodnoty: mesice.map(function (m) { return m.zustatek; }), druh: 'ted', plocha: true }],
+      popisky: mesice.map(function (m, i) { return [i, m.popis]; }).filter(function (q, i) { return (n - 1 - i) % 2 === 0; }),
+      cteni: mesice.map(function (m, i) {
+        var r = i ? Math.round(m.zustatek - mesice[i - 1].zustatek) : 0;
+        return '<b>' + global.FData.MESICE[m.mesic] + ' ' + m.rok + ': ' + esc(formatuj(Math.round(m.zustatek))) + '</b><br>' +
+          (i ? (r === 0 ? 'beze změny' : (r > 0 ? 'přibylo ' : 'ubylo ') + esc(formatuj(Math.abs(r)))) + ' proti měsíci předtím' : 'první měsíc v grafu');
+      })
     });
-    var d = body.map(function (b, i) {
-      return (i ? 'L' : 'M') + b.x.toFixed(1) + ' ' + b.y.toFixed(1);
-    }).join(' ');
-    var plocha = d + ' L' + S + ' ' + V + ' L0 ' + V + ' Z';
+  }
 
-    var html = '<svg class="cara-svg" viewBox="0 0 ' + S + ' ' + V +
-      '" preserveAspectRatio="none" role="img" aria-label="Vývoj zůstatku">' +
-      '<path class="cara-plocha" d="' + plocha + '"/>' +
-      '<path class="cara-ted" d="' + d + '"/>' +
-      '</svg><div class="dny-popisky">' +
-      mesice.map(function (m) { return '<span class="den-popis">' + esc(m.popis) + '</span>'; }).join('') +
-      '</div>';
-    var prvni = hodnoty[0], posledni = hodnoty[hodnoty.length - 1];
-    var zmena = posledni - prvni;
-    html += '<p class="graf-pod">Za sledované období ' +
-      (zmena >= 0 ? 'jste si polepšili o <b>' : 'ubylo <b>') +
-      esc(formatuj(Math.abs(zmena))) + '</b>.</p>';
-    return html;
+  var SRAFA = 'repeating-linear-gradient(45deg,rgba(255,255,255,.45) 0 3px,rgba(255,255,255,0) 3px 7px)';
+
+  /** Měsíce složené z kategorií; seznam pod grafem je legenda i čísla vybraného měsíce. */
+  function kategorieMesicu(v, aktivni, formatuj) {
+    var max = 1, pouzite = {}, a = v.mesice[aktivni];
+    v.mesice.forEach(function (m) { max = Math.max(max, m.celkem); });
+    // odstínů je osm, kategorií víc: druhá se stejnou barvou dostane šrafu
+    var vzhled = v.kategorie.map(function (k) {
+      var st = 'background-color:' + (k.ostatni ? 'var(--ink-3)' : barva(k.barva));
+      if (!k.ostatni && pouzite[k.barva]) st += ';background-image:' + SRAFA;
+      pouzite[k.barva] = true;
+      return st;
+    });
+    return '<div class="graf-cteni"><b>' + esc(a.nazev) + ': ' + esc(formatuj(Math.round(a.celkem))) + '</b><br>klepněte na měsíc nebo na kategorii</div>' +
+      '<div class="osa-max">' + esc(formatuj(Math.round(max))) + '</div><div class="sl-mrizka">' + v.mesice.map(function (m, i) {
+        return '<button class="sl sl-sloz' + (i === aktivni ? ' akt' : '') + '" data-ks="' + i + '" aria-label="' +
+          esc(m.nazev + ', ' + formatuj(Math.round(m.celkem))) + '"><span class="sloz" style="height:' + (m.celkem / max * 100).toFixed(1) + '%">' +
+          v.kategorie.map(function (k, j) {
+            return m.casti[j] > 0 ? '<i style="flex-grow:' + m.casti[j].toFixed(2) + ';' + vzhled[j] + '"></i>' : '';
+          }).join('') + '</span></button>';
+      }).join('') + '</div>' + popiskySloupcu(v.mesice, aktivni) + '<div class="sloz-seznam">' + v.kategorie.map(function (k, j) {
+        return '<button class="sloz-radek"' + (k.ostatni || !a.casti[j] ? ' disabled' : '') + ' data-ks-kat="' + esc(k.kat) + '"><i style="' + vzhled[j] + '"></i><span>' +
+          esc(k.nazev) + '</span><em>' + (a.celkem ? Math.round(a.casti[j] / a.celkem * 100) : 0) + ' %</em><b>' +
+          esc(formatuj(Math.round(a.casti[j]))) + '</b></button>';
+      }).join('') + '</div>';
   }
 
   /** Sedm sloupců podle dne v týdnu. */
@@ -386,6 +463,7 @@
     srovnaniRadky: srovnaniRadky,
     caraKumulativne: caraKumulativne,
     caraZustatku: caraZustatku,
+    kategorieMesicu: kategorieMesicu,
     sloupceTydne: sloupceTydne,
     esc: esc,
     slozDily: slozDily,
