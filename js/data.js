@@ -131,6 +131,7 @@
   /* ---------- stav ---------- */
 
   var stav = null;
+  var opravdovy = null;      // skutečná data stranou, když běží ukázka (ukazka.js)
 
   function cti(klic) {
     try { return global.localStorage.getItem(klic); } catch (e) { return null; }
@@ -197,7 +198,25 @@
   function smazTrezor() { smaz(TREZOR); }
 
   /** Zapomene rozbalená data z paměti (při zamčení). */
-  function zavri() { stav = null; sifra = null; }
+  function zavri() { stav = null; sifra = null; opravdovy = null; }
+
+  /** Vymění data v paměti za ukázková; skutečná nejdřív uloží a odloží stranou. */
+  function zapniUkazku(data) {
+    if (opravdovy || !stav) return;
+    ulozHned();
+    var puvodni = stav;
+    nactiZTextu(JSON.stringify(data));
+    opravdovy = puvodni;
+  }
+
+  function vypniUkazku() {
+    if (!opravdovy) return;
+    if (cekaUlozeni) { clearTimeout(cekaUlozeni); cekaUlozeni = null; }
+    stav = opravdovy;
+    opravdovy = null;
+  }
+
+  function jeUkazka() { return !!opravdovy; }
 
   var cekaUlozeni = null;
   var fronta = Promise.resolve();   // zápisy jdou za sebou, ne přes sebe
@@ -210,6 +229,7 @@
   function ulozHned() {
     if (cekaUlozeni) { clearTimeout(cekaUlozeni); cekaUlozeni = null; }
     if (!stav) return Promise.resolve(false);
+    if (opravdovy) return Promise.resolve(true);      // ukázka se nikdy neukládá
     var text = JSON.stringify(stav);
     if (!sifra) {
       return Promise.resolve(zapis(KLIC, text));
@@ -791,6 +811,7 @@
 
   /** Uloží fotku k transakci; se zapnutým zámkem zašifrovanou. */
   function ulozFotku(id, bajty) {
+    if (opravdovy) return Promise.resolve();
     var pripravit = sifra && sifra.zasifrujBin
       ? sifra.zasifrujBin(bajty).then(function (s) { return { data: s, sifrovano: true }; })
       : Promise.resolve({ data: bajty, sifrovano: false });
@@ -812,6 +833,7 @@
   }
 
   function smazFotku(id) {
+    if (opravdovy) return Promise.resolve();
     return operace('readwrite', function (sklad) { return sklad.delete(id); })
       .catch(function () { /* fotka nebyla, nevadí */ });
   }
@@ -946,6 +968,7 @@
   }
 
   function nactiZalohu(text) {
+    if (opravdovy) throw new Error('Nejdřív ukončete ukázku.');
     var d = JSON.parse(text);
     if (!d || !Array.isArray(d.transakce)) throw new Error('Soubor nevypadá jako záloha této aplikace.');
     var z = vychoziStav();
@@ -978,6 +1001,7 @@
   }
 
   function vymazVse() {
+    if (opravdovy) return;
     stav = vychoziStav();
     ulozHned();
   }
@@ -1492,6 +1516,9 @@
     doCsv: doCsv,
     nactiZalohu: nactiZalohu,
     smazZamcene: smazZamcene,
+    zapniUkazku: zapniUkazku,
+    vypniUkazku: vypniUkazku,
+    jeUkazka: jeUkazka,
     vymazVse: vymazVse
   };
 

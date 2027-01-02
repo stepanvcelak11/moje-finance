@@ -43,6 +43,10 @@
         <span class="start-ikona" data-ikona="ui-nahrat"></span>
         <span><b>Načíst zálohu</b><i>Když už jste appku měli a máte z ní soubor.</i></span>
       </button>
+      <button class="start-volba" data-akce="ukazka">
+        <span class="start-ikona" data-ikona="ui-prehled"></span>
+        <span><b>Prohlédnout si ukázku</b><i>Appka s vymyšlenými daty. Nic se neuloží.</i></span>
+      </button>
     </div>
 
     <div class="hero" id="karta-hero">
@@ -391,7 +395,13 @@
       </label>
     </div>
 
-    <div class="karta">
+    <div class="karta" id="karta-ukazka">
+      <div class="karta-hlava"><h2>Ukázat appku někomu</h2></div>
+      <p class="napoveda napoveda-nahore">Místo vašich peněz se zobrazí vymyšlená data. Můžete v nich cokoli zapisovat i mazat, nic se neuloží a vaše data zůstanou, jak jsou.</p>
+      <button class="tl tl-siroke tl-radek" style="margin-top:0" data-akce="ukazka"><span data-ikona="ui-prehled"></span> Zapnout ukázková data</button>
+    </div>
+
+    <div class="karta" id="karta-data">
       <div class="karta-hlava"><h2>Data</h2></div>
       <p class="napoveda napoveda-nahore">Všechno je uložené jen ve vašem telefonu. Zálohu si čas od času stáhněte.</p>
       <div class="tlacitka-radek">
@@ -408,6 +418,8 @@
   </section>
 
 </main>
+
+<div class="pruh-ukazky" id="pruh-ukazky" hidden><span>Ukázková data</span><button data-akce="ukazka-konec">Ukončit</button></div>
 
 <nav class="spodni" id="spodni">
   <button class="nav-tl nav-akt" data-jdi="prehled"><span class="nav-ikona" data-ikona="ui-prehled"></span><span>Přehled</span></button>
@@ -595,6 +607,7 @@
 <script src="js/obchody.js"></script>
 <script src="js/rozbory.js"></script>
 <script src="js/prehledy.js"></script>
+<script src="js/ukazka.js"></script>
 <script src="js/plany.js"></script>
 <script src="js/posta.js"></script>
 <script src="js/nacitani.js"></script>

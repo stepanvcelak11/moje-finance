@@ -224,6 +224,7 @@
   /* ---------- zapnutí, odemčení, změny ---------- */
 
   function zalozTrezor(pin) {
+    if (D.jeUkazka()) return Promise.reject(new Error('ukázka'));      // v ukázce se na skutečná data nesahá
     var sul = nahodne(16);
     var stav = D.stav() || D.nacti();
     var fotkyPredtim = null;
@@ -335,6 +336,7 @@
   function maBiometriku() { return !!(obalka && obalka.bio); }
 
   function vypniZamek() {
+    if (D.jeUkazka()) return Promise.reject(new Error('ukázka'));      // v ukázce se na skutečná data nesahá
     var stav = D.stav();
     stav.nastaveni.bezZamku = true;
     // fotky je nutné přečíst ještě starou šifrou, jinak by zůstaly nečitelné
@@ -598,6 +600,7 @@
 
   /** Zapnutí zámku dodatečně (z Nastavení, když byl vypnutý). */
   function zapniZamek() {
+    if (D.jeUkazka()) return false;      // v ukázce se na skutečná data nesahá
     if (!podporovano()) return false;
     rezim = 'nastavit';
     zadano = ''; prvniPin = '';

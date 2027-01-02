@@ -9,6 +9,10 @@ Běží v prohlížeči, jde ji nainstalovat na plochu telefonu jako běžnou ap
 
 ## Co umí
 
+**Verze 6.3 – ukázková data**
+- *Víc → Ukázat appku někomu*: místo vašich dat se zobrazí vymyšlená. V ukázce se nic neukládá, skutečná data
+  leží stranou v paměti i v úložišti; ukončí se žlutým tlačítkem dole nebo zavřením appky
+
 **Verze 6.2 – iPhone: ostrý horní okraj a Face ID**
 - stavový řádek už není průhledný, od iOS 26 kvůli tomu systém rozmazával hlavičku. Nastavení se čte
   při přidání na plochu, takže se projeví až po odebrání a novém přidání (předtím záloha!)
@@ -215,6 +219,7 @@ Soubory:
 | `js/obchody.js` | pozná stejný obchod i s jinou pobočkou |
 | `js/rozbory.js` | hlídač, výhled do výplaty, štítky, dluhy – výpočty |
 | `js/prehledy.js` | karty na Přehledu, záloha, štítky a dluhy – obrazovky |
+| `js/ukazka.js` | vymyšlená data pro předvádění |
 | `js/plany.js` | obrazovky Plány a Investice |
 | `js/nacitani.js` | platby z e-mailu, přesuny mezi účty |
 | `js/posta.js` | rozbalení a kontrola dávky plateb z e-mailu |
@@ -227,6 +232,7 @@ Soubory:
 | `test-proklikani.py` | automatický proklik aplikace v prohlížeči (Playwright) |
 | `test-posta.py` | platby z e-mailu a výpočty pro srovnání |
 | `test-prehledy.py` | shrnutí, výhled, hlídač, záloha, štítky, dluhy |
+| `test-ukazka.py` | ukázka nesmí změnit skutečná data, se zámkem i bez |
 | `test-plany.py` | plány a investice |
 | `test_hodiny.py` | pevné datum pro testy (jiné přes `DATUM=2027-01-01`) |
 
@@ -253,6 +259,7 @@ Po vlastních úpravách si totéž pustíte znovu:
 python test-proklikani.py
 python test-posta.py
 python test-plany.py
+python test-ukazka.py
 python test-prehledy.py
 ```
 

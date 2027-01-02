@@ -227,3 +227,17 @@ body.soukromi::after {
   content: 'Kč'; position: fixed; inset: 0 0 -140px; z-index: 400; display: grid; place-items: center;
   background: var(--les); color: var(--limetka); font-size: 64px; font-weight: 900; letter-spacing: -.05em;
 }
+
+/* ---------- ukázková data ---------- */
+.pruh-ukazky {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 39;
+  bottom: calc(var(--lista) + 10px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; border-radius: 999px; white-space: nowrap;
+  background: #ffd166; color: #2b2005; font-size: 14px; font-weight: 650;
+}
+.pruh-ukazky button { border: 0; background: none; min-height: 44px; padding: 0 14px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+body.zamceno .pruh-ukazky { display: none; }
+body.ukazka { padding-bottom: calc(var(--lista) + 76px + env(safe-area-inset-bottom)); }
+body.ukazka .hlaska { bottom: calc(var(--lista) + 66px + env(safe-area-inset-bottom)); }
+/* co by sahalo na skutečná data, v ukázce není */
+body.ukazka :is(#karta-zabezpeceni, #karta-posta, #karta-ukazka, #karta-data) { display: none; }

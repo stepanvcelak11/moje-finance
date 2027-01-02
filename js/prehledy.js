@@ -149,6 +149,7 @@
 
   /** Nabídka Sdílet (Disk, Soubory, e-mail…); kde není, soubor se stáhne. */
   function zalohuj() {
+    if (D().jeUkazka()) { P.hlaska('Nejdřív ukončete ukázku.'); return; }
     D().doJsonSFotkami().catch(function () { return D().doJson(); }).then(function (json) {
       var nazev = 'moje-finance-' + D().dnesISO() + '.json', soubor = null;
       function hotovo(text) {

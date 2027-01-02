@@ -109,6 +109,7 @@
   }
 
   function otevriPostu(text) {
+    if (D.jeUkazka()) { hlaska('Nejdřív ukončete ukázku, pak klepněte na odkaz znovu.'); return Promise.resolve(); }
     return global.FPosta.precti(text).then(function (d) {
       if (!D.stav()) return;
       pripravPostu(d, text);

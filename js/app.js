@@ -8,7 +8,7 @@
   var G = global.FGrafy;
   var esc = G.esc;
 
-  var VERZE = '6.2';
+  var VERZE = '6.3';
 
   /* ---------- krátké pomůcky ---------- */
 
@@ -1904,6 +1904,8 @@
       if (!a) return;
       var co = a.getAttribute('data-akce');
       if (co === 'zaloha') $('pole-soubor').click();
+      else if (co === 'ukazka') prepniUkazku(true);
+      else if (co === 'ukazka-konec') prepniUkazku(false);
       else if (co === 'pridat') { zaloz('vydaj'); otevriZaznam(); }
       else if (co === 'limit') dialogLimitu();
     });
@@ -2395,6 +2397,20 @@
     });
   }
 
+  /** Ukázková data místo skutečných a zpátky; ven z ukázky se nic nepřenáší. */
+  function prepniUkazku(zapnout) {
+    if (zapnout) global.FUkazka.zapni(); else global.FUkazka.vypni();
+    var dnes = new Date();
+    rok = dnes.getFullYear(); mesic = dnes.getMonth();
+    filtr = { typ: 'vse', rozsah: 'mesic', text: '', kat: null, ucet: null };
+    $('hledani').value = '';
+    nastavTema(D.stav().nastaveni.tema || 'auto');
+    obnovChipy();
+    jdi('prehled');
+    global.scrollTo(0, 0);
+    hlaska(zapnout ? 'Vaše data jsou schovaná.' : 'Zpátky u vašich dat.');
+  }
+
   function klikNaTransakci(e) {
     var b = e.target.closest('[data-transakce]');
     if (!b) return;
@@ -2504,6 +2520,7 @@
 
   /** Běží po odemčení – tehdy jsou teprve data v paměti. */
   function spustAplikaci() {
+    global.FUkazka.obnov();
     var s = D.stav();
     nastavTema(s.nastaveni.tema || 'auto');
 

@@ -5,7 +5,7 @@
    jinak telefon podrží starou verzi z mezipaměti.
    --------------------------------------------------------------- */
 
-var VERZE = 'moje-finance-v15';
+var VERZE = 'moje-finance-v16';
 
 var SOUBORY = [
   './',
@@ -20,6 +20,7 @@ var SOUBORY = [
   './js/obchody.js',
   './js/rozbory.js',
   './js/prehledy.js',
+  './js/ukazka.js',
   './js/plany.js',
   './js/posta.js',
   './js/nacitani.js',
